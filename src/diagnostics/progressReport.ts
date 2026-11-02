@@ -197,7 +197,7 @@ export function templateSummary(r: ProgressReport): ReportSummary {
 
   const parts = [
     `You've sent ${plural(t.applications, "application")} to ${plural(t.companies, "company", "companies")}${r.firstAppliedOn ? ` since ${longDate(r.firstAppliedOn)}` : ""}.`,
-    `${t.waiting} (${r.pct.waiting}%) have no response recorded yet${r.waiting30 ? `, and ${r.waiting30} of those have been waiting 30+ days` : ""}.`,
+    `${t.waiting} (${r.pct.waiting}%) have no response recorded yet${r.waiting30 ? `, and ${r.waiting30} of those ${r.waiting30 === 1 ? "has" : "have"} been waiting 30+ days` : ""}.`,
     t.rejected ? `${t.rejected} (${r.pct.rejected}%) ended in a rejection.` : "",
     r.oa.length
       ? `${plural(uniq(r.oa.map((o) => companyOf(o.app))).length, "company", "companies")} sent you an online assessment${failed.length ? `; ${list(failed)} didn't move forward after it` : ""}${open.length ? `; ${list(open)} ${open.length === 1 ? "is" : "are"} still open` : ""}.`
