@@ -2953,6 +2953,7 @@ button.small { padding: 5px 10px; font-size: 12.5px; }
 .report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .report .eyebrow { display: block; font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 14px; }
 .report-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.report-badge { margin-left: 6px; font-size: 10.5px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
 .report-overview { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink); max-width: 80ch; }
 .report-steps { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
 .report-steps li { margin: 3px 0; }

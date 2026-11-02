@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { listApplications } from "../db/applications";
 import { reportError } from "../lib/report";
 import { downloadText } from "../lib/download";
+import { hasApiKey } from "../ai/settings";
+import { writeProgressSummary } from "../ai/progressSummary";
 import { applicationsToCsv, csvFileName } from "../apply/csvExport";
 import {
   buildProgressReport, templateSummary, reportToMarkdown, reportFileName, FOLLOW_UP_DAYS,
@@ -19,7 +21,25 @@ export default function ProgressReportPage() {
   }, []);
 
   const report = useMemo(() => (apps ? buildProgressReport(apps) : null), [apps]);
-  const summary = useMemo(() => (report ? templateSummary(report) : null), [report]);
+  const [aiSummary, setAiSummary] = useState<ReportSummary | null>(null);
+  const [note, setNote] = useState("");
+  const [writing, setWriting] = useState(false);
+  const summary = useMemo(() => aiSummary ?? (report ? templateSummary(report) : null), [aiSummary, report]);
+
+  async function writeWithAI() {
+    if (!report) return;
+    setWriting(true);
+    try {
+      const r = await writeProgressSummary(report);
+      setAiSummary(r.summary);
+      setNote(r.note ?? "");
+    } catch (e) {
+      reportError("progress report: AI summary", e);
+      setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWriting(false);
+    }
+  }
 
   if (!report || !summary) {
     return <div className="diag"><div className="page-header"><div><h1>Progress report</h1></div></div><p className="hint">Reading your applications…</p></div>;
@@ -42,7 +62,17 @@ export default function ProgressReportPage() {
         </div>
       </div>
 
-      <SummaryCard summary={summary} />
+      <SummaryCard
+        summary={summary}
+        note={note}
+        action={report.totals.applications > 0 && (hasApiKey() ? (
+          <button type="button" className="secondary" onClick={writeWithAI} disabled={writing}>
+            {writing ? "Writing…" : summary.source === "openai" ? "Rewrite" : "Write with AI"}
+          </button>
+        ) : (
+          <Link className="btn-link" to="/settings">Add an AI key for a written summary</Link>
+        ))}
+      />
       <StatTiles r={report} />
       <WaitingCard r={report} />
       <OACard r={report} />
@@ -63,13 +93,14 @@ export default function ProgressReportPage() {
   );
 }
 
-export function SummaryCard({ summary, action }: { summary: ReportSummary; action?: ReactNode }) {
+export function SummaryCard({ summary, action, note }: { summary: ReportSummary; action?: ReactNode; note?: string }) {
   return (
     <section className="diag-card report-summary">
       <div className="report-summary-head">
-        <h2>Summary</h2>
+        <h2>Summary {summary.source === "openai" && <span className="report-badge">AI-written</span>}</h2>
         {action}
       </div>
+      {note && <p className="diag-sub">{note}</p>}
       <p className="report-overview">{summary.overview}</p>
       <span className="eyebrow">Next steps</span>
       <ol className="report-steps">{summary.nextSteps.map((s, i) => <li key={i}>{s}</li>)}</ol>
