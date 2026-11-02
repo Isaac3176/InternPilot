@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { listApplications, backfillDiagnostics, needsBackfill } from "../db/applications";
 import { getProfile } from "../db/profile";
 import { reportError } from "../lib/report";
@@ -41,6 +42,7 @@ export default function DiagnosticsPage() {
           <h1>Recruiting Diagnostics</h1>
           <p>What actually happens to your applications — not just how many you sent.</p>
         </div>
+        <Link className="btn-link" to="/report">Progress report →</Link>
       </div>
 
       {missing > 0 && (

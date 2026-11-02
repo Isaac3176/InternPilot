@@ -2945,6 +2945,30 @@ button.small { padding: 5px 10px; font-size: 12.5px; }
 .rej-row.alert .rej-lbl { color: var(--alert); font-weight: 600; }
 .rej-row.muted .rej-fill { background: #cdd5de; }
 .rej-hint { grid-column: 2 / -1; font-size: 11px; color: var(--alert); margin-top: -2px; }
+
+/* Progress report */
+.diag .btn-link { font-size: 13px; font-weight: 600; color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
+.diag .btn-link:hover { text-decoration: underline; }
+.report .page-header { gap: 14px; flex-wrap: wrap; }
+.report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.report .eyebrow { display: block; font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 14px; }
+.report-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.report-overview { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink); max-width: 80ch; }
+.report-steps { margin: 6px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+.report-steps li { margin: 3px 0; }
+.report-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.report-tile { background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.report-tile-lbl { font-size: 11.5px; color: var(--slate); }
+.report-tile b { font-size: 24px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
+.report-tile-sub { font-size: 11.5px; color: var(--slate-2); }
+.report-issues { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.report-table-wrap { overflow-x: auto; }
+.report-table td.report-role { text-align: left; color: var(--ink-2); padding-left: 12px; }
+.report-table th:nth-child(2) { text-align: left; padding-left: 12px; }
+.report details summary { cursor: pointer; list-style: none; }
+.report details summary h2 { display: inline; }
+.report details summary::after { content: " ▾"; color: var(--slate); font-size: 12px; }
+.report details[open] summary::after { content: " ▴"; }
 .rej-row.muted .rej-hint { color: var(--slate); }
 
 /* Question audit */

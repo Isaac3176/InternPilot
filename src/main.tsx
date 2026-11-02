@@ -27,6 +27,7 @@ const Networking = lazy(() => import("./pages/Networking"));
 const InterviewPrep = lazy(() => import("./pages/InterviewPrep"));
 const OALab = lazy(() => import("./pages/OALab"));
 const DiagnosticsPage = lazy(() => import("./pages/Diagnostics"));
+const ProgressReport = lazy(() => import("./pages/ProgressReport"));
 const PrepEngine = lazy(() => import("./pages/PrepEngine"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Experiences = lazy(() => import("./pages/Experiences"));
@@ -61,6 +62,7 @@ const router = createBrowserRouter([
       { path: "prep", element: <InterviewPrep /> },
       { path: "oa", element: <OALab /> },
       { path: "diagnostics", element: <DiagnosticsPage /> },
+      { path: "report", element: <ProgressReport /> },
       { path: "prep-engine", element: <PrepEngine /> },
       { path: "experiences", element: <Experiences /> },
       { path: "apply", element: <ApplyAssist /> },
