@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { deleteApplication, GHOST_DAYS, listApplications, setApplicationStatus } from "../db/applications";
 import { applicationsToCsv, csvFileName } from "../apply/csvExport";
+import { findCleanup, isSuspectTitle } from "../apply/cleanup";
 import { STATUSES, STATUS_LABELS, type ApplicationRow, type Status } from "../db/types";
 import { matchCompany } from "../ranking/companies";
 import { APP_RECORDED_EVENT } from "../bridge/shared";
@@ -10,6 +11,7 @@ import ApplicationModal from "../components/ApplicationModal";
 import MilestoneCelebration, { isMilestone, type Kind, type Terminal } from "../components/MilestoneCelebration";
 import CompanyLogo from "../components/CompanyLogo";
 import ConfirmAction from "../components/ConfirmAction";
+import CleanupModal from "../components/CleanupModal";
 import { userErrorMessage } from "../lib/errors";
 import { EmptyState, ErrorState, LoadingState, PageNotice } from "../components/PageState";
 
@@ -184,6 +186,7 @@ export default function Applications() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Status | "all">("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
   const [editing, setEditing] = useState<ApplicationRow | null>(null);
   const [openPop, setOpenPop] = useState<number | null>(null);
   const [celebrate, setCelebrate] = useState<Celebrate | null>(null);
@@ -235,20 +238,18 @@ export default function Applications() {
     return c;
   }, [all]);
 
-  // Duplicate detection: same company + role + applied date.
-  const dupeKeys = useMemo(() => {
-    const seen = new Map<string, number>();
-    for (const r of all) {
-      const k = `${(r.company_name ?? "").toLowerCase()}|${r.role_title.toLowerCase()}|${r.date_applied ?? ""}`;
-      seen.set(k, (seen.get(k) ?? 0) + 1);
-    }
-    return seen;
-  }, [all]);
+  // Duplicates (same posting, or same company + role + day) and junk rows — see apply/cleanup.
+  const cleanup = useMemo(() => findCleanup(all), [all]);
+  const dupeIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const c of cleanup) if (c.kind === "duplicate") { ids.add(c.app.id); if (c.keep) ids.add(c.keep.id); }
+    return ids;
+  }, [cleanup]);
   function isDupe(r: ApplicationRow): boolean {
-    return (dupeKeys.get(`${(r.company_name ?? "").toLowerCase()}|${r.role_title.toLowerCase()}|${r.date_applied ?? ""}`) ?? 0) > 1;
+    return dupeIds.has(r.id);
   }
   function isSuspect(r: ApplicationRow): boolean {
-    return /\b(careers?|experience site|lateral)\b/i.test(r.role_title) && r.role_title.split(/\s+/).length <= 4;
+    return isSuspectTitle(r.role_title);
   }
 
   const view = useMemo(() => {
@@ -287,7 +288,7 @@ export default function Applications() {
       nx: NEXT[r.status],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [view, groupCounts, dupeKeys]);
+  }), [view, groupCounts, dupeIds]);
 
   // Flattened so the group-header separators are their own virtual items —
   // each entry maps 1:1 to exactly one rendered <tr>, which the row
@@ -440,6 +441,10 @@ export default function Applications() {
           <p>Every company, role, and status in one place.</p>
         </div>
         <div className="actions">
+          <button type="button" className="secondary" onClick={() => setCleanupOpen(true)} disabled={all.length === 0}
+            title="Find and remove duplicate and junk entries">
+            Clean up{cleanup.length > 0 && <span className="cleanup-count">{cleanup.length}</span>}
+          </button>
           <button type="button" className="secondary" onClick={exportCsv} disabled={all.length === 0}>
             Download spreadsheet
           </button>
@@ -550,6 +555,14 @@ export default function Applications() {
           initial={editing}
           onClose={() => setModalOpen(false)}
           onSaved={() => { setModalOpen(false); setNotice(editing ? "Application updated." : "Application saved."); load(false); }}
+        />
+      )}
+
+      {cleanupOpen && (
+        <CleanupModal
+          candidates={cleanup}
+          onClose={() => setCleanupOpen(false)}
+          onDone={(n) => { setCleanupOpen(false); setNotice(`Removed ${n} ${n === 1 ? "entry" : "entries"} from your tracker.`); load(false); }}
         />
       )}
 
