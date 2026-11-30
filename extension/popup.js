@@ -21,7 +21,21 @@ async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   return tab;
 }
-const sendBg = (msg) => chrome.runtime.sendMessage(msg);
+// After an update, Chrome keeps running the OLD background service worker until
+// the extension is reloaded, while this popup is always read fresh from disk —
+// so a new popup can ask the old worker for something it doesn't know
+// ("unknown message"). Reload the extension (and this tab, whose content script
+// goes stale with it) and say why the next time the popup opens.
+async function reloadForUpdate() {
+  await chrome.storage.local.set({ reloadedForUpdate: true });
+  try { const tab = await activeTab(); if (tab && tab.id != null) await chrome.tabs.reload(tab.id); } catch { /* ignore */ }
+  chrome.runtime.reload();
+}
+async function sendBg(msg) {
+  const r = await chrome.runtime.sendMessage(msg);
+  if (r && r.ok === false && r.error === "unknown message") await reloadForUpdate();
+  return r;
+}
 async function sendTab(msg) {
   const tab = await activeTab();
   return chrome.tabs.sendMessage(tab.id, msg);
@@ -91,7 +105,7 @@ async function runScan() {
 }
 
 async function init() {
-  const { token = "", port = 8765 } = await chrome.storage.local.get(["token", "port"]);
+  const { token = "", port = 8765, reloadedForUpdate = false } = await chrome.storage.local.get(["token", "port", "reloadedForUpdate"]);
   $("token").value = token;
   $("port").value = port;
 
@@ -104,6 +118,10 @@ async function init() {
     $("headnote").textContent = "Offline";
     show("connect");
     onlyState("idle");
+  }
+  if (reloadedForUpdate) {
+    await chrome.storage.local.remove("reloadedForUpdate");
+    status("InternPilot was updated and reloaded — try that again.", "ok");
   }
 }
 
