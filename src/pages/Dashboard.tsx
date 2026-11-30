@@ -71,13 +71,23 @@ export default function Dashboard() {
   const [metricsLoading, setMetricsLoading] = useState(true);
 
   const loadMetrics = useCallback(async () => {
-    setCounts(await getStatusCounts());
-    setRates(await getFunnelRates());
-    setRecent((await listApplications()).slice(0, 6));
-    setWeekly(await getWeeklyApplications(8));
-    setPerf(await getResumeVersionPerformance());
-    setReferral(await getReferralStats());
-    const rem = await getReminders();
+    // Independent queries — run together so the page waits for the slowest one,
+    // not the sum of all of them (each is a network round trip on the web app).
+    const [c, r, apps, w, p, ref, rem] = await Promise.all([
+      getStatusCounts(),
+      getFunnelRates(),
+      listApplications(),
+      getWeeklyApplications(8),
+      getResumeVersionPerformance(),
+      getReferralStats(),
+      getReminders(),
+    ]);
+    setCounts(c);
+    setRates(r);
+    setRecent(apps.slice(0, 6));
+    setWeekly(w);
+    setPerf(p);
+    setReferral(ref);
     setReminders(rem);
     notifyNewReminders(rem);
   }, []);
