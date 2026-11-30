@@ -1,8 +1,8 @@
 import { listApplications } from "../db/applications";
 import { getStatusCounts } from "../db/metrics";
 import { STATUS_LABELS } from "../db/types";
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat } from "./openai";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -46,27 +46,11 @@ export async function askChat(question: string, history: ChatMessage[]): Promise
   const context = await buildContext();
   if (!hasApiKey()) return stubReply(question, context);
 
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${getApiKey()}`,
-    },
-    body: JSON.stringify({
-      model: getModel(),
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "system", content: `DATA SNAPSHOT:\n${context}` },
-        ...history.map((m) => ({ role: m.role, content: m.content })),
-        { role: "user", content: question },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-  const data = await res.json();
-  return data?.choices?.[0]?.message?.content ?? "(no response)";
+  const content = await openaiChat([
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: `DATA SNAPSHOT:\n${context}` },
+    ...history.map((m) => ({ role: m.role, content: m.content })),
+    { role: "user", content: question },
+  ]);
+  return content || "(no response)";
 }

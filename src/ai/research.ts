@@ -1,6 +1,6 @@
 import type { ExperienceRow } from "../db/types";
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 
 export interface ExperienceSummary {
   overview: string;
@@ -80,29 +80,11 @@ Return JSON with this exact shape:
 }
 
 async function openaiSummary(company: string, experiences: ExperienceRow[]): Promise<ExperienceSummary> {
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${getApiKey()}`,
-    },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildPrompt(company, experiences) },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-
-  const data = await res.json();
-  const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+  const content = await openaiChat([
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: buildPrompt(company, experiences) },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
   return {
     overview: parsed.overview ?? "",
     commonTopics: parsed.commonTopics ?? [],

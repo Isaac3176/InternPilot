@@ -1,5 +1,5 @@
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 
 /** Profile fields a parsed resume can populate (values are strings for the form). */
 export type ParsedResume = Partial<
@@ -64,21 +64,11 @@ Extract into JSON (omit keys you can't find; skills as a comma-separated string)
 }
 
 async function openaiParse(text: string): Promise<ParsedResume> {
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getApiKey()}` },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildPrompt(text) },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`OpenAI request failed (${res.status})`);
-  const data = await res.json();
-  const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+  const content = await openaiChat([
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: buildPrompt(text) },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
   // Keep only non-empty string values, merged over the offline extraction as a safety net.
   const clean: ParsedResume = { ...stubParse(text) };
   for (const [k, v] of Object.entries(parsed)) {

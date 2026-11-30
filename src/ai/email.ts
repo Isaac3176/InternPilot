@@ -1,7 +1,7 @@
 import type { EmailCategory } from "../db/types";
 import { EMAIL_CATEGORIES } from "../db/types";
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 
 export interface EmailClassification {
   category: EmailCategory;
@@ -52,29 +52,11 @@ Return JSON: { "category": one of [${EMAIL_CATEGORIES.join(", ")}], "confidence"
 }
 
 async function openaiClassify(email: EmailToClassify): Promise<EmailClassification> {
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${getApiKey()}`,
-    },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildPrompt(email) },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-
-  const data = await res.json();
-  const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+  const content = await openaiChat([
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: buildPrompt(email) },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
   const category: EmailCategory = EMAIL_CATEGORIES.includes(parsed.category) ? parsed.category : "other";
   return {
     category,

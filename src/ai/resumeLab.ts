@@ -6,8 +6,8 @@
  * OpenAI when a key is set; deterministic offline heuristics otherwise (except
  * rewrite, which needs the model). Outputs are always shown for review.
  */
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 import { jdSkillMatch } from "../listings/match";
 
 export type Source = "openai" | "stub";
@@ -91,21 +91,8 @@ const WEAK_VERBS = ["helped", "worked on", "responsible for", "assisted", "parti
 const CLICHES = ["hard-working", "hard working", "team player", "detail-oriented", "detail oriented", "results-driven", "results driven", "go-getter", "self-starter", "think outside the box", "synergy", "fast learner", "passionate", "motivated individual", "proven track record", "dynamic", "wear many hats"];
 
 async function chat<T>(system: string, user: string): Promise<T> {
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getApiKey()}` },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-  const data = await res.json();
-  return JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as T;
+  const content = await openaiChat([{ role: "system", content: system }, { role: "user", content: user }], { json: true });
+  return parseJsonObject(content) as T;
 }
 
 // ---------- 1. Gap Finder ----------

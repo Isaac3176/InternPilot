@@ -5,8 +5,8 @@
  * an offline template otherwise. Always shown for review before sending.
  */
 import { getProfile } from "../db/profile";
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 
 export interface ColdEmailInput {
   company: string;
@@ -38,35 +38,22 @@ ${name}`;
     return { text, source: "stub" };
   }
 
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getApiKey()}` },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "Write a 4-line cold outreach message (LinkedIn or email) from a student to a hiring manager/recruiter for an internship. Tone: confident, not desperate. Reference ONE specific thing about the company drawn from the job description (don't fabricate facts). Ground the student's one-line pitch in their résumé. End with a light ask (a quick chat, or a pointer to the right person). Keep it to ~4 short lines. Respond ONLY with JSON: { \"message\": string }.",
-        },
-        {
-          role: "user",
-          content: `COMPANY: ${input.company}
+  const content = await openaiChat([
+    {
+      role: "system",
+      content:
+        "Write a 4-line cold outreach message (LinkedIn or email) from a student to a hiring manager/recruiter for an internship. Tone: confident, not desperate. Reference ONE specific thing about the company drawn from the job description (don't fabricate facts). Ground the student's one-line pitch in their résumé. End with a light ask (a quick chat, or a pointer to the right person). Keep it to ~4 short lines. Respond ONLY with JSON: { \"message\": string }.",
+    },
+    {
+      role: "user",
+      content: `COMPANY: ${input.company}
 ROLE: ${input.role}
 CONTACT: ${input.contactName ?? "(unknown — address generically)"}
 STUDENT: ${name || "(n/a)"}${major ? `, ${major}` : ""}${school ? `, ${school}` : ""}
 RÉSUMÉ:\n${(input.resume ?? "").slice(0, 3000) || "(not provided)"}
 JOB DESCRIPTION:\n${(input.jd ?? "").slice(0, 3000) || "(not provided)"}`,
-        },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-  const data = await res.json();
-  const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+    },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
   return { text: (parsed.message ?? "").trim(), source: "openai" };
 }

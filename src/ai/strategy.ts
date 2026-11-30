@@ -1,6 +1,6 @@
 import { getFunnelRates, getStatusCounts } from "../db/metrics";
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 
 export interface Strategy {
   headline: string;
@@ -57,29 +57,11 @@ Response rate: ${rates.responseRate}% | OA rate: ${rates.oaRate}% | Interview ra
 
 Return JSON: { "headline": string, "recommendations": string[] }`;
 
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${getApiKey()}`,
-    },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: prompt },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-
-  const data = await res.json();
-  const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+  const content = await openaiChat([
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: prompt },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
   return {
     headline: parsed.headline ?? "",
     recommendations: parsed.recommendations ?? [],

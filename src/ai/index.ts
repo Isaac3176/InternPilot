@@ -1,5 +1,5 @@
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 import type { ResumeMatchInput, ResumeMatchResult } from "./types";
 
 const COMMON_STOPWORDS = new Set([
@@ -79,30 +79,11 @@ Return JSON with this exact shape:
 }
 
 async function openaiMatch(input: ResumeMatchInput): Promise<ResumeMatchResult> {
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${getApiKey()}`,
-    },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildUserPrompt(input) },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-
-  const data = await res.json();
-  const content = data?.choices?.[0]?.message?.content ?? "{}";
-  const parsed = JSON.parse(content);
+  const content = await openaiChat([
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: buildUserPrompt(input) },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
 
   return {
     matchScore: Number(parsed.matchScore) || 0,

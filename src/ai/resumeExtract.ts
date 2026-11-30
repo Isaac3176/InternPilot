@@ -4,8 +4,8 @@
  * is set (much better at grouping bullets under the right role); a deterministic
  * heuristic otherwise. Never invents content — it only lifts what's on the page.
  */
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 
 export interface ExtractedExp {
   company: string;
@@ -60,21 +60,11 @@ function stubExtract(text: string): ExtractedExp[] {
 }
 
 async function openaiExtract(text: string): Promise<ExtractedExp[]> {
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getApiKey()}` },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You extract the work and project experiences from a résumé, with each experience's bullet points grouped under it. Use ONLY text present in the résumé — never invent companies, roles, metrics, or bullets. Keep each bullet's original wording. Respond ONLY with JSON: { \"experiences\": [{ \"company\": string, \"role\": string, \"summary\": string, \"bullets\": string[] }] }. summary may be an empty string." },
-        { role: "user", content: `RESUME:\n${text.slice(0, 9000)}` },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`OpenAI request failed (${res.status})`);
-  const data = await res.json();
-  const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+  const content = await openaiChat([
+    { role: "system", content: "You extract the work and project experiences from a résumé, with each experience's bullet points grouped under it. Use ONLY text present in the résumé — never invent companies, roles, metrics, or bullets. Keep each bullet's original wording. Respond ONLY with JSON: { \"experiences\": [{ \"company\": string, \"role\": string, \"summary\": string, \"bullets\": string[] }] }. summary may be an empty string." },
+    { role: "user", content: `RESUME:\n${text.slice(0, 9000)}` },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
   const raw = Array.isArray(parsed?.experiences) ? parsed.experiences : [];
   const exps: ExtractedExp[] = raw.map((e: Record<string, unknown>) => ({
     company: String(e.company ?? "").trim(),

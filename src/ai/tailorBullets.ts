@@ -4,8 +4,8 @@
  * that make relevant experience explicit — strictly grounded, never inventing tools
  * or metrics you didn't mention. OpenAI-only (rewriting needs the model).
  */
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 
 export interface BulletRewrite {
   original: string;
@@ -22,28 +22,18 @@ export async function suggestBulletRewrites(
   if (bullets.length === 0) throw new Error("No bullets to work from — add some in your Bullet Library first.");
   if (gaps.length === 0) return [];
 
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getApiKey()}` },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You tailor a student's resume bullets to a target job. You are given their EXISTING bullets and a list of skills the job wants that no bullet currently mentions. For each bullet where it is genuinely plausible, rewrite it to surface one or more of the missing skills — but ONLY if the original work plausibly involved that skill. NEVER invent tools, technologies, numbers, or achievements the student didn't do. If a gap can't be honestly addressed by any bullet, omit it. Keep each rewrite one line, action-verb-led, and specific. Respond ONLY with JSON: { \"rewrites\": [{ \"original\": string, \"suggested\": string, \"addresses\": string[] }] }.",
-        },
-        {
-          role: "user",
-          content: `TARGET JOB:\n${jd.slice(0, 4000)}\n\nMISSING SKILLS THE JOB WANTS:\n${gaps.join(", ")}\n\nMY BULLETS:\n${bullets.slice(0, 25).map((b, i) => `${i + 1}. ${b}`).join("\n")}`,
-        },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`OpenAI request failed (${res.status})`);
-  const data = await res.json();
-  const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
+  const content = await openaiChat([
+    {
+      role: "system",
+      content:
+        "You tailor a student's resume bullets to a target job. You are given their EXISTING bullets and a list of skills the job wants that no bullet currently mentions. For each bullet where it is genuinely plausible, rewrite it to surface one or more of the missing skills — but ONLY if the original work plausibly involved that skill. NEVER invent tools, technologies, numbers, or achievements the student didn't do. If a gap can't be honestly addressed by any bullet, omit it. Keep each rewrite one line, action-verb-led, and specific. Respond ONLY with JSON: { \"rewrites\": [{ \"original\": string, \"suggested\": string, \"addresses\": string[] }] }.",
+    },
+    {
+      role: "user",
+      content: `TARGET JOB:\n${jd.slice(0, 4000)}\n\nMISSING SKILLS THE JOB WANTS:\n${gaps.join(", ")}\n\nMY BULLETS:\n${bullets.slice(0, 25).map((b, i) => `${i + 1}. ${b}`).join("\n")}`,
+    },
+  ], { json: true });
+  const parsed = parseJsonObject(content);
   const raw = Array.isArray(parsed?.rewrites) ? parsed.rewrites : [];
   return raw
     .map((r: any) => ({

@@ -4,8 +4,8 @@
  * rejected if it cites a number that isn't in those facts, falling back to the
  * rule-based summary. So the prose can be warmer, but the numbers can't drift.
  */
-import { getApiKey, getModel, hasApiKey } from "./settings";
-import { httpFetch } from "../lib/http";
+import { hasApiKey } from "./settings";
+import { openaiChat, parseJsonObject } from "./openai";
 import { FOLLOW_UP_DAYS, templateSummary, type ProgressReport, type ReportSummary } from "../diagnostics/progressReport";
 
 export interface SummaryResult {
@@ -63,25 +63,12 @@ Return JSON: { "overview": string, "nextSteps": string[] }`;
 
 async function openaiSummary(r: ProgressReport): Promise<SummaryResult> {
   const facts = reportFacts(r);
-  const res = await httpFetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getApiKey()}` },
-    body: JSON.stringify({
-      model: getModel(),
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildPrompt(facts) },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenAI request failed (${res.status}): ${detail.slice(0, 300)}`);
-  }
-  const data = await res.json();
+  const content = await openaiChat([
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: buildPrompt(facts) },
+  ], { json: true });
   let parsed: { overview?: unknown; nextSteps?: unknown };
-  try { parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}"); } catch { parsed = {}; }
+  try { parsed = parseJsonObject(content); } catch { parsed = {}; }
 
   const overview = typeof parsed.overview === "string" ? parsed.overview.trim() : "";
   const nextSteps = Array.isArray(parsed.nextSteps)
