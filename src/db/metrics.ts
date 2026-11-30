@@ -2,6 +2,8 @@ import { getDb } from "./index";
 import { cloudMode, supabase, throwIfSupabaseError } from "../cloud/supabase";
 import { STATUSES, type ApplicationRow, type Status } from "./types";
 import { E2E_SMOKE, e2eRead } from "../lib/e2e";
+import { listApplications } from "./applications";
+import { reachedRank } from "../diagnostics/recruiting";
 
 export type StatusCounts = Record<Status, number> & { total: number };
 
@@ -36,25 +38,28 @@ export interface FunnelRates {
   offerRate: number;
 }
 
-/** Conversion rates relative to applications that were actually submitted. */
-export async function getFunnelRates(): Promise<FunnelRates> {
-  const counts = await getStatusCounts();
-  // "Applied" denominator = everything that left the "interested" stage.
-  const applied = counts.total - counts.interested;
-  const pct = (n: number) => (applied > 0 ? Math.round((n / applied) * 100) : 0);
-
-  // Reaching a later stage implies passing earlier ones, but since status is a
-  // single current value we approximate using current-stage counts.
-  const reachedOa = counts.oa + counts.interview + counts.offer;
-  const reachedInterview = counts.interview + counts.offer;
-  const responded = reachedOa + counts.rejected;
+/**
+ * Conversion rates relative to applications that were actually submitted.
+ * Uses the deepest stage each application reached (furthest_stage), so a
+ * rejection after an OA still counts as reaching the OA — the same rule as
+ * Diagnostics and the Progress report, so all three show the same numbers.
+ */
+export function funnelRatesFrom(apps: ApplicationRow[]): FunnelRates {
+  const submitted = apps.filter((a) => a.status !== "interested");
+  const pct = (n: number) => (submitted.length > 0 ? Math.round((n / submitted.length) * 100) : 0);
+  const reached = (rank: number) => submitted.filter((a) => reachedRank(a) >= rank).length;
+  const responded = submitted.filter((a) => reachedRank(a) >= 2 || a.status === "rejected").length;
 
   return {
     responseRate: pct(responded),
-    oaRate: pct(reachedOa),
-    interviewRate: pct(reachedInterview),
-    offerRate: pct(counts.offer),
+    oaRate: pct(reached(2)),
+    interviewRate: pct(reached(3)),
+    offerRate: pct(reached(4)),
   };
+}
+
+export async function getFunnelRates(): Promise<FunnelRates> {
+  return funnelRatesFrom(await listApplications());
 }
 
 export interface ReferralStats {
