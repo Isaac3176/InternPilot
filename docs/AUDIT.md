@@ -1,0 +1,84 @@
+# Health audit — November 30, 2026
+
+A snapshot of how InternPilot is doing: code health, what changed in this
+audit, and what to tackle next. Re-run the checks in **How to re-run** and
+add a new dated section at the top when you audit again.
+
+## Summary
+
+The app is in good working shape. Every automated check passes, the shipped
+app has no known vulnerable dependencies, and every cloud table is protected
+by row-level security. This audit fixed four real problems — conflicting
+conversion rates, a slow Dashboard, a confusing extension error, and AI
+requests that could hang forever — and updated dependencies.
+
+The biggest remaining risks are operational, not code: the items still open
+in [PRODUCTION.md](PRODUCTION.md) (email confirmation, auth rate limiting,
+Gmail OAuth verification, code signing, a server-side AI proxy).
+
+## Scorecard
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Unit tests | ✅ 143 passing, 30 files | `npm test` |
+| End-to-end tests | ✅ 11 passing | `npm run test:e2e` |
+| Type safety | ✅ clean, `strict` + no-unused | `npx tsc --noEmit` |
+| Bundle size | ⚠️ 1,143 / 1,210 KiB JS gzip (94%) | `npm run check:bundle` |
+| Production dependencies | ✅ 0 known vulnerabilities | `npm audit --omit=dev` |
+| Dev dependencies | ⚠️ Vitest 2 has advisories; fix is a major upgrade | `npm audit` |
+| Cloud data isolation | ✅ RLS `own_rows` policy on all 16 tables | `cloud/schema.sql` |
+| Desktop bridge | ✅ token-checked, constant-time compare, PII routes localhost-only | `src-tauri/src/lib.rs` |
+| Activity | 291 commits since June 24; 8 in the last 30 days | `git log` |
+
+Size: ~23.6k lines of TypeScript across 26 pages, ~680 lines of Rust.
+
+## Fixed in this audit
+
+| Commit | Problem | Fix |
+| --- | --- | --- |
+| `1dd81c1` | Dashboard OA rate used each application's *current* status, so an OA that ended in rejection disappeared — the Dashboard showed 13% where Diagnostics and the Progress report showed 38% for the same data. | Rates now use the deepest stage reached (`reachedRank`), like the other pages. Also fixes the phone app and AI strategy. |
+| `3542d02` | Dashboard awaited seven independent queries one after another — seven sequential Supabase round trips on the web app. | Queries run together with `Promise.all`. |
+| `a9520f9` | After an extension update, "Read this email" failed with "unknown message" because Chrome kept the old background worker running. | The popup reloads the extension and the tab itself, then explains. Extension → 0.1.1. |
+| `93f848c` | 15 files each hand-rolled the OpenAI request: no timeout (buttons could stay on "Thinking…" forever), no retry, unchecked `JSON.parse`. | One client in `src/ai/openai.ts`: 60s timeout, one retry on 429/5xx/network, clear bad-key and quota messages, safe JSON parsing. −217 lines. |
+| `cd57358` | Supabase, Sentry and several dev packages were behind. | Updated within semver ranges; non-breaking audit fix applied. |
+
+## Recommended next steps
+
+In priority order. **[code]** items can be done in the repo; **[ops]** items
+need an account or config change.
+
+1. **[ops] Finish the launch blockers in [PRODUCTION.md](PRODUCTION.md)** —
+   email confirmation, auth rate limiting/CAPTCHA, custom SMTP, and Gmail OAuth
+   verification. These matter more than any code change before inviting users.
+2. **[code] Move AI calls server-side.** On the web app the user's OpenAI key
+   sits in `localStorage`. Now that every request goes through
+   `src/ai/openai.ts`, swapping it for a Supabase Edge Function is a one-file
+   change on the client side.
+3. **[code] Free up bundle headroom.** At 94% of budget, a couple more features
+   will fail CI. The `radar` chunk (~95 KiB gzip) is the largest app chunk not
+   already loaded on demand — fetching its data at runtime is the best win.
+4. **[code] Upgrade Vitest 2 → 5** (with `@vitest/coverage-v8`) to clear the
+   dev-only advisories. Expect small config changes; the test suite is the gate.
+5. **[code] Page through applications on the web.** `listApplications()` makes
+   one Supabase request, which returns at most 1,000 rows by default — beyond
+   that every count would be silently wrong.
+6. **[code] Phone layout parity.** The phone shell (`src/mobile/ui`) lacks the
+   Progress report, weekly check-in and tracker clean-up.
+7. **[code] Update the Tauri plugins together** (JS packages and Rust crates in
+   one change, e.g. plugin-notification 2.3 → 2.8) and confirm with a desktop
+   build.
+8. **[code] Split the largest pages** — `Internships.tsx` (912 lines),
+   `Settings.tsx` (779), `Dashboard.tsx` (623) — into widgets so changes stay
+   contained.
+
+## How to re-run
+
+```sh
+npm test                 # unit tests
+npx tsc --noEmit         # type-check
+npm run build && npm run check:bundle
+npm run test:e2e         # browser smoke tests
+npm audit --omit=dev     # shipped dependencies
+npm audit                # including dev tooling
+npm outdated
+```
