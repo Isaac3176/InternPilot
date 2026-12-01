@@ -610,6 +610,25 @@ button.small { padding: 5px 10px; font-size: 12.5px; }
 .tag.hit { color: var(--green); border-color: var(--good-line); background: var(--good-soft); }
 
 .hint { color: var(--text-faint); font-size: 12px; margin-top: 6px; }
+
+/* Résumé picker */
+.rpick { margin-top: 6px; }
+.rpick-job { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+.rpick-job b { color: var(--text); }
+.rpick-conf { flex: none; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; border: 1px solid var(--line); }
+.rpick-conf.clear { color: var(--green); border-color: var(--good-line); background: var(--good-soft); }
+.rpick-conf.close, .rpick-conf.guess { color: var(--amber); border-color: var(--warn-line); background: var(--warn-soft); }
+.rpick-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rpick-list > li { border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; }
+.rpick-list > li.best { border-color: var(--good-line); background: var(--good-soft); }
+.rpick-head { display: flex; align-items: center; gap: 8px; }
+.rpick-head b { font-size: 14px; }
+.rpick-badge { font-size: 10.5px; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: .06em; }
+.rpick-score { margin-left: auto; font-size: 15px; font-weight: 700; }
+.rpick-bar { height: 6px; border-radius: 99px; background: var(--line); margin: 7px 0 6px; overflow: hidden; }
+.rpick-bar span { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+.rpick-list > li:not(.best) .rpick-bar span { background: var(--text-faint); }
+.rpick-reasons { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
 .chat-wrap { display: flex; flex-direction: column; height: calc(100vh - 150px); }
 .chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
 .chat-msg { max-width: 78%; padding: 11px 14px; border-radius: 12px; line-height: 1.5; white-space: pre-wrap; }

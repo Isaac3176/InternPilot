@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import {
   createResumeVersion,
   deleteResumeVersion,
@@ -13,6 +13,8 @@ import { hasApiKey } from "../ai/settings";
 import { ACCEPTED_RESUME_TYPES, extractTextFromFile } from "../lib/extractText";
 import { userErrorMessage } from "../lib/errors";
 import ConfirmAction from "../components/ConfirmAction";
+import ResumePickResult from "../components/ResumePick";
+import { pickResume } from "../apply/resumePicker";
 import { EmptyState, LoadingState, PageNotice } from "../components/PageState";
 
 const emptyForm = { name: "", targetRole: "", content: "" };
@@ -155,6 +157,8 @@ export default function ResumeCenter() {
           <p>Manage targeted resume versions and match them to job descriptions.</p>
         </div>
       </div>
+
+      {versions.length > 0 && <ResumePickerCard versions={versions} />}
 
       <div className="card">
         <h2>{editingId ? "Edit resume version" : "Add a resume version"}</h2>
@@ -307,5 +311,30 @@ export default function ResumeCenter() {
         )}
       </div>
     </>
+  );
+}
+
+/** "Which résumé should I use?" — live ranking as you type a title or paste a posting. */
+function ResumePickerCard({ versions }: { versions: ResumeVersion[] }) {
+  const [title, setTitle] = useState("");
+  const [jd, setJd] = useState("");
+  const pick = useMemo(
+    () => (title.trim() || jd.trim() ? pickResume({ title, description: jd }, versions) : null),
+    [title, jd, versions],
+  );
+  return (
+    <div className="card">
+      <h2>Which résumé should I use?</h2>
+      <p className="hint">Enter the job title, and paste the description for a skill-by-skill comparison. Works offline.</p>
+      <div className="field">
+        <label htmlFor="rp-title">Job title</label>
+        <input id="rp-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Software Engineer Intern - Backend" />
+      </div>
+      <div className="field">
+        <label htmlFor="rp-jd">Job description (optional)</label>
+        <textarea id="rp-jd" value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste the posting to compare skills." />
+      </div>
+      {pick && <ResumePickResult pick={pick} />}
+    </div>
   );
 }

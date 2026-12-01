@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createApplication,
   updateApplication,
   type ApplicationInput,
 } from "../db/applications";
 import { listResumeVersions } from "../db/resumes";
+import { pickResume } from "../apply/resumePicker";
 import { STATUSES, STATUS_LABELS, type ApplicationRow, type ResumeVersion, type Status } from "../db/types";
 import { userErrorMessage } from "../lib/errors";
 
@@ -32,6 +33,8 @@ export default function ApplicationModal({ initial, onClose, onSaved }: Props) {
   const [resumes, setResumes] = useState<ResumeVersion[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Until the user picks a résumé themselves, a new application follows the suggestion.
+  const [resumeTouched, setResumeTouched] = useState(!!initial);
 
   useEffect(() => {
     listResumeVersions().then(setResumes).catch((e) => setError(userErrorMessage(e, "Couldn't load resume versions.")));
@@ -57,6 +60,16 @@ export default function ApplicationModal({ initial, onClose, onSaved }: Props) {
   function set<K extends keyof ApplicationInput>(key: K, value: ApplicationInput[K]) {
     setForm((f) => ({ ...f, [key]: value }));
   }
+
+  const suggestion = useMemo(() => {
+    if (!resumes.length || !(form.role_title.trim() || form.job_description?.trim())) return null;
+    return pickResume({ title: form.role_title, description: form.job_description }, resumes);
+  }, [resumes, form.role_title, form.job_description]);
+
+  useEffect(() => {
+    const best = suggestion?.best?.resume.id ?? null;
+    if (!resumeTouched && best != null && form.resume_version_id !== best) set("resume_version_id", best);
+  }, [suggestion, resumeTouched]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     if (!form.role_title.trim()) return;
@@ -114,13 +127,21 @@ export default function ApplicationModal({ initial, onClose, onSaved }: Props) {
             <select
               id="am-resume"
               value={form.resume_version_id ?? ""}
-              onChange={(e) => set("resume_version_id", e.target.value ? Number(e.target.value) : null)}
+              onChange={(e) => { setResumeTouched(true); set("resume_version_id", e.target.value ? Number(e.target.value) : null); }}
             >
               <option value="">— none —</option>
               {resumes.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
               ))}
             </select>
+            {suggestion?.best && (
+              <p className="hint" title={suggestion.best.reasons.join(" · ")}>
+                {form.resume_version_id === suggestion.best.resume.id
+                  ? `Best fit: ${suggestion.best.score}% — ${suggestion.best.reasons[0]}`
+                  : <>Suggested: <b>{suggestion.best.resume.name}</b> ({suggestion.best.score}%) <button type="button" className="secondary small" onClick={() => { setResumeTouched(true); set("resume_version_id", suggestion.best!.resume.id); }}>Use it</button></>}
+                {suggestion.confidence === "close" && " · close call"}
+              </p>
+            )}
           </div>
         </div>
 
