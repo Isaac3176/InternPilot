@@ -30,6 +30,11 @@ jobs:
         run: npm run build
       - name: Bundle budget
         run: npm run check:bundle
+      - name: Extension picker is up to date
+        run: |
+          npm run build:extension
+          git diff --exit-code extension/resumePicker.js || {
+            echo "extension/resumePicker.js is stale — run npm run build:extension and commit it."; exit 1; }
       - name: Cache Playwright browser
         uses: actions/cache@v4
         with:

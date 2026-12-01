@@ -328,6 +328,73 @@ function buildReview() {
   return items.slice(0, 6);
 }
 
+// ---- Résumé upload -------------------------------------------------------
+// Pick the résumé version that best fits this job (same picker as the app —
+// resumePicker.js is generated from src/apply/resumePicker.ts) and put its
+// original file into the page's résumé upload field.
+
+/** The page's résumé file input: prefer one labelled résumé/CV, never a cover-letter one. */
+function findResumeInput() {
+  const scored = [...document.querySelectorAll('input[type="file"]')].map((el) => {
+    const t = norm(`${labelText(el)} ${el.name || ""} ${el.id || ""} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("data-automation-id") || ""}`);
+    if (/cover|transcript|portfolio|writing sample/.test(t)) return null;
+    return { el, s: /resume|résumé|\bcv\b|curriculum/.test(t) ? 2 : 1 };
+  }).filter(Boolean).sort((a, b) => b.s - a.s);
+  return scored.length ? scored[0].el : null;
+}
+
+/** The posting text, for skill matching. Application pages usually show it above the form. */
+function pageDescription() {
+  const el = document.querySelector('[class*="description" i], [id*="description" i], main, article');
+  return ((el && el.innerText) || document.body.innerText || "").slice(0, 15000);
+}
+
+async function getResumes() {
+  const r = await sendBg({ type: "getResumes" });
+  return r && r.ok && Array.isArray(r.data) ? r.data : [];
+}
+
+/**
+ * Attach the best-fitting résumé. Returns what happened so both the popup and
+ * the on-page panel can report it: attached | already | no-input | no-files.
+ */
+async function attachResume() {
+  const input = findResumeInput();
+  if (!input) return { status: "no-input" };
+  if (input.files && input.files.length) return { status: "already" };
+  const resumes = await getResumes();
+  const withFiles = resumes.filter((r) => r.file && r.file.data);
+  if (!withFiles.length) return { status: "no-files" };
+
+  const asVersion = (r) => ({ id: r.id, name: r.name, content: r.content || "", target_role: r.target_role || null, file_path: null, created_at: "" });
+  const job = { title: guessJob().title, description: pageDescription() };
+  const pick = globalThis.InternPilotPicker.pickResume(job, withFiles.map(asVersion));
+  const best = withFiles.find((r) => r.id === pick.best.resume.id);
+  // If the overall best fit has no file, say so rather than silently using a worse one.
+  const overall = resumes.length > withFiles.length ? globalThis.InternPilotPicker.pickResume(job, resumes.map(asVersion)).best : null;
+  const betterWithoutFile = overall && overall.resume.id !== best.id ? overall.resume.name : null;
+
+  const bytes = Uint8Array.from(atob(best.file.data), (c) => c.charCodeAt(0));
+  const dt = new DataTransfer();
+  dt.items.add(new File([bytes], best.file.name, { type: best.file.mime }));
+  input.files = dt.files;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  return { status: "attached", name: best.name, fileName: best.file.name, score: pick.best.score, confidence: pick.confidence, betterWithoutFile };
+}
+
+/** One line describing the résumé outcome, or "" when there's nothing to say. */
+function resumeLine(r) {
+  if (!r) return "";
+  if (r.status === "attached") {
+    const close = r.confidence === "close" ? " — close call, double-check" : "";
+    const better = r.betterWithoutFile ? ` (${r.betterWithoutFile} fits better but has no file — attach it in Resume Center)` : "";
+    return `Attached ${r.name} (${r.score}% fit)${close}${better}`;
+  }
+  if (r.status === "no-files") return "No résumé file to upload — attach one in InternPilot → Resume Center";
+  return "";
+}
+
 /** Fill everything, record the job, and report what happened (for the popup). */
 async function autofillPage() {
   const profile = await getProfile();
@@ -335,8 +402,10 @@ async function autofillPage() {
   const targets = collectTargets(profile, answers);
   let filled = 0;
   for (const t of targets) { try { if (await t.apply()) filled++; } catch { /* keep going */ } }
+  let resume = null;
+  try { resume = await attachResume(); } catch (e) { resume = { status: "error", error: String(e && e.message ? e.message : e) }; }
   await recordJob();
-  return { filled, total: targets.length, review: buildReview(), ats: detectAts() };
+  return { filled, total: targets.length, review: buildReview(), ats: detectAts(), resume, resumeLine: resumeLine(resume) };
 }
 
 // True while this content script's extension context is still valid. After the
@@ -497,6 +566,15 @@ async function runAutofill() {
       }
       setStatus(`Filled ${targets.length} field${targets.length === 1 ? "" : "s"}. Review, then submit.`, "ok");
     }
+    try {
+      const line = resumeLine(await attachResume());
+      if (line) {
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="ck">${line.startsWith("Attached") ? "✓" : "!"}</span><span></span>`;
+        li.lastElementChild.textContent = line;
+        u.$("#list").appendChild(li);
+      }
+    } catch { /* résumé upload is best-effort */ }
     // record the job regardless of where you found it
     const rec = await recordJob();
     if (rec && rec.ok) {

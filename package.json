@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "check:bundle": "node scripts/check-bundle-size.mjs",
     "check": "npm run test && npm run build && npm run check:bundle",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:extension": "node scripts/build-extension.mjs"
   },
   "dependencies": {
     "@fabianlars/tauri-plugin-oauth": "^2.0.0",

@@ -35,6 +35,12 @@ On a job application page:
 - The **content script** reads the profile (via the worker), matches fields by their labels /
   names / placeholders, and fills values with React-friendly events.
 - **Save** posts `{ company, title, url }` to the bridge, which relays it to the app to insert.
+- **Résumé upload.** Autofill also picks the résumé version that fits the job best — by role focus
+  (full stack, backend, …) and the skills on the page — and puts its file in the page's résumé
+  upload field (never a cover-letter field, and never over a file you already chose). The picker is
+  the app's own `src/apply/resumePicker.ts`, bundled into `extension/resumePicker.js` by
+  `npm run build:extension`; CI fails if that file is stale. Only versions with a file attached in
+  **Resume Center** can be uploaded.
 
 ## Limits & notes
 
@@ -42,6 +48,9 @@ On a job application page:
 - Field matching is label/name based: **common forms and major ATS (Greenhouse, Lever, Workday,
   Ashby) fill well**; unusual or heavily custom forms may fill partially.
 - **Checkboxes and radio groups are not auto-filled yet** (many EEO questions use these).
+- **Résumé upload works on standard file inputs** (Greenhouse, Lever, Ashby and most Workday
+  forms). Drag-and-drop-only upload areas may ignore it — the result line tells you which résumé
+  to drop in by hand.
 - Keep your token private — anything with it can read your profile from the local bridge. You can
   rotate it by clearing the app's local storage.
 

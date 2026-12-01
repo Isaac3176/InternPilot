@@ -66,7 +66,8 @@ function renderDetected(scan) {
 
 function renderResult(res) {
   $("result-count").textContent = `${res.filled} of ${res.total} field${res.total === 1 ? "" : "s"} filled`;
-  $("result-sub").textContent = job.company ? `Added ${job.company} to your tracker` : "Added to your tracker";
+  const added = job.company ? `Added ${job.company} to your tracker` : "Added to your tracker";
+  $("result-sub").textContent = res.resumeLine ? `${added} · ${res.resumeLine}` : added;
   const review = res.review || [];
   if (review.length) {
     $("review-n").textContent = String(review.length);
