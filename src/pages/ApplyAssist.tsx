@@ -129,7 +129,7 @@ export default function ApplyAssist() {
   }, [appId]);
 
   const recommendations = useMemo(
-    () => (app?.job_description ? recommendResume(app.job_description, versions) : []),
+    () => (app?.job_description ? recommendResume(app.job_description, versions, app.role_title) : []),
     [app, versions],
   );
 
@@ -281,10 +281,10 @@ export default function ApplyAssist() {
 
             {recommendations.length > 0 && (
               <div className="field">
-                <label>Recommended resume (by keyword match)</label>
+                <label>Recommended resume (role focus + skills)</label>
                 <div className="tag-list">
                   {recommendations.map((r, i) => (
-                    <span className={`tag ${i === 0 ? "hit" : ""}`} key={r.id}>
+                    <span className={`tag ${i === 0 ? "hit" : ""}`} key={r.id} title={r.reasons.join(" · ")}>
                       {r.name} · {r.score}%
                     </span>
                   ))}

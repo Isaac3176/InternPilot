@@ -5,6 +5,7 @@ import { listApplications } from "../db/applications";
 import { listResumeVersions } from "../db/resumes";
 import type { ResumeVersion } from "../db/types";
 import { ensureSeeded } from "./companies";
+import { pickResume } from "../apply/resumePicker";
 import { getPrefs } from "./prefs";
 import { getDismissed } from "./feedback";
 import { scoreOpportunity, type RankContext } from "./score";
@@ -14,17 +15,9 @@ function normName(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-/** Recommend the résumé version whose focus best matches the role family. */
+/** The résumé version that best fits this listing — see apply/resumePicker. */
 export function recommendResume(o: { title: string; skills?: string[] }, resumes: ResumeVersion[]): ResumeVersion | null {
-  if (!resumes.length) return null;
-  const hay = `${o.title} ${(o.skills ?? []).join(" ")}`.toLowerCase();
-  const family = /security|infosec|appsec/.test(hay) ? "security"
-    : /machine learning|\bml\b|\bai\b|data (scien|engineer)/.test(hay) ? "ml"
-    : /back[\s-]?end|platform|infrastructure|cloud|devops|\bsre\b/.test(hay) ? "backend"
-    : /front[\s-]?end|\bui\b|react/.test(hay) ? "frontend"
-    : "general";
-  const match = resumes.find((r) => `${r.name} ${r.target_role ?? ""}`.toLowerCase().includes(family));
-  return match ?? resumes[0];
+  return pickResume({ title: o.title, skills: o.skills }, resumes).best?.resume ?? null;
 }
 
 export interface OpportunityQueue {

@@ -1,44 +1,19 @@
 import type { ResumeVersion } from "../db/types";
+import { pickResume } from "../apply/resumePicker";
 import { hasApiKey } from "./settings";
 import { openaiChat, parseJsonObject } from "./openai";
-
-const STOPWORDS = new Set([
-  "the", "and", "for", "with", "you", "our", "are", "will", "your", "this", "that",
-  "have", "from", "their", "they", "has", "was", "but", "not", "all", "can", "who",
-  "experience", "work", "team", "role", "job", "ability", "strong", "years", "year",
-  "including", "etc", "such", "into", "across", "using", "use", "well", "must",
-]);
-
-function tokenize(text: string): Set<string> {
-  return new Set(
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9+#.\s]/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length >= 3 && !STOPWORDS.has(w)),
-  );
-}
 
 export interface ResumeRecommendation {
   id: number;
   name: string;
-  score: number; // 0-100 keyword overlap with the job description
+  score: number; // 0-100 fit: role focus + skill coverage (apply/resumePicker)
+  reasons: string[];
 }
 
-/**
- * Rank resume versions by keyword overlap with the job description (local, no API).
- * Versions without content score 0.
- */
-export function recommendResume(jobDescription: string, versions: ResumeVersion[]): ResumeRecommendation[] {
-  const jd = [...tokenize(jobDescription)];
-  return versions
-    .map((v) => {
-      const resume = tokenize(v.content ?? "");
-      const matched = jd.filter((t) => resume.has(t)).length;
-      const score = jd.length ? Math.round((matched / jd.length) * 100) : 0;
-      return { id: v.id, name: v.name, score };
-    })
-    .sort((a, b) => b.score - a.score);
+/** Rank résumé versions for a job, best first (local, no API). */
+export function recommendResume(jobDescription: string, versions: ResumeVersion[], title = ""): ResumeRecommendation[] {
+  return pickResume({ title, description: jobDescription }, versions).ranked
+    .map((f) => ({ id: f.resume.id, name: f.resume.name, score: f.score, reasons: f.reasons }));
 }
 
 export interface ApplyAssist {
