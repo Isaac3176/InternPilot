@@ -45,7 +45,7 @@ export default function App() {
         { checkNewListingsAndNotify },
         { checkRadarAndNotify },
         { checkLiveAndNotify },
-        { pushProfileToBridge, pushAnswersToBridge, startBridgeListener },
+        { pushProfileToBridge, pushAnswersToBridge, pushResumesToBridge, startBridgeListener },
         { pushSnapshotToBridge, startMobileBridge },
         { checkWeeklyCheckInAndNotify },
       ] = await Promise.all([
@@ -64,6 +64,7 @@ export default function App() {
       checkWeeklyCheckInAndNotify().catch(console.error);
       pushProfileToBridge();
       pushAnswersToBridge();
+      pushResumesToBridge();
       startBridgeListener();
       startMobileBridge();
       pushSnapshotToBridge();

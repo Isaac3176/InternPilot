@@ -10,6 +10,8 @@ const MAX_PROFILE_JSON_BYTES: usize = 128 * 1024;
 const MAX_ANSWERS_JSON_BYTES: usize = 256 * 1024;
 const MAX_SNAPSHOT_JSON_BYTES: usize = 512 * 1024;
 const MAX_POST_JSON_BYTES: usize = 128 * 1024;
+// Résumé versions with their base64 files (≤5 MB each before encoding).
+const MAX_RESUMES_JSON_BYTES: usize = 32 * 1024 * 1024;
 
 /// Local bridge between the browser extension and the app. The frontend pushes
 /// the current profile + a shared token here; the extension reads /profile for
@@ -20,6 +22,7 @@ struct BridgeState {
     profile_json: Option<String>,
     answers_json: Option<String>,
     snapshot_json: Option<String>,
+    resumes_json: Option<String>,
     port: u16,
 }
 type SharedBridge = Arc<Mutex<BridgeState>>;
@@ -72,6 +75,23 @@ fn bridge_set_snapshot(
     let mut s = state.lock().unwrap();
     s.token = Some(token);
     s.snapshot_json = Some(snapshot);
+    Ok(())
+}
+
+#[tauri::command]
+fn bridge_set_resumes(
+    state: tauri::State<SharedBridge>,
+    token: String,
+    resumes: String,
+) -> Result<(), String> {
+    validate_token(&token)?;
+    let val = validate_json_payload("resumes", &resumes, MAX_RESUMES_JSON_BYTES)?;
+    if !val.is_array() {
+        return Err("resumes must be a JSON array".into());
+    }
+    let mut s = state.lock().unwrap();
+    s.token = Some(token);
+    s.resumes_json = Some(resumes);
     Ok(())
 }
 
@@ -248,6 +268,20 @@ fn start_bridge(app: AppHandle, shared: SharedBridge) {
                             .lock()
                             .unwrap()
                             .answers_json
+                            .clone()
+                            .unwrap_or_else(|| "[]".into());
+                        respond(request, 200, &body);
+                    }
+                }
+                // Résumé text + files for the extension's best-fit upload — PII, localhost only.
+                (Method::Get, "/resumes") => {
+                    if !is_loopback(&request) {
+                        respond(request, 403, "{\"error\":\"local only\"}");
+                    } else {
+                        let body = shared
+                            .lock()
+                            .unwrap()
+                            .resumes_json
                             .clone()
                             .unwrap_or_else(|| "[]".into());
                         respond(request, 200, &body);
@@ -676,6 +710,7 @@ pub fn run() {
             bridge_set_profile,
             bridge_set_answers,
             bridge_set_snapshot,
+            bridge_set_resumes,
             bridge_info
         ])
         .setup(move |app| {

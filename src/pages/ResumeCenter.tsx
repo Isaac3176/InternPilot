@@ -13,6 +13,7 @@ import type { ResumeMatchResult } from "../ai/types";
 import { hasApiKey } from "../ai/settings";
 import { ACCEPTED_RESUME_TYPES, extractTextFromFile } from "../lib/extractText";
 import { userErrorMessage } from "../lib/errors";
+import { isTauri } from "../lib/env";
 import ConfirmAction from "../components/ConfirmAction";
 import ResumePickResult from "../components/ResumePick";
 import { pickResume } from "../apply/resumePicker";
@@ -43,6 +44,8 @@ export default function ResumeCenter() {
   const [bulletMsg, setBulletMsg] = useState("");
 
   function load() {
+    // Keep the extension's copy of your résumés current (desktop only).
+    if (isTauri()) import("../bridge").then(({ pushResumesToBridge }) => pushResumesToBridge()).catch(() => {});
     setLoadingVersions(true);
     listResumeVersions()
       .then((rows) => { setVersions(rows); })

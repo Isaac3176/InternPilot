@@ -2,7 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getProfile } from "../db/profile";
 import { createApplication, listApplications, setApplicationStatus } from "../db/applications";
-import { getResumeVersion } from "../db/resumes";
+import { getResumeVersion, listResumeVersions } from "../db/resumes";
+import { listResumeFiles } from "../db/resumeFiles";
 import { createEmail, setEmailClassification } from "../db/emails";
 import { classifyEmail } from "../ai/email";
 import { getReusableAnswers } from "../apply/answers";
@@ -72,6 +73,28 @@ export async function pushAnswersToBridge(): Promise<void> {
     await invoke("bridge_set_answers", { token: getBridgeToken(), answers: JSON.stringify(data) });
   } catch (e) {
     console.error("bridge answers push failed", e);
+  }
+}
+
+/**
+ * Push every résumé version (text for matching + original file for upload) so
+ * the extension can attach the best fit for the job it's autofilling.
+ */
+export async function pushResumesToBridge(): Promise<void> {
+  try {
+    const [versions, files] = await Promise.all([listResumeVersions(), listResumeFiles()]);
+    const fileById = new Map(files.map((f) => [f.resume_version_id, f]));
+    const data = versions.map((v) => {
+      const f = fileById.get(v.id);
+      return {
+        id: v.id, name: v.name, target_role: v.target_role,
+        content: (v.content ?? "").slice(0, 20_000), // matching only needs the text, not a novel
+        file: f ? { name: f.file_name, mime: f.mime_type, data: f.data_base64 } : null,
+      };
+    });
+    await invoke("bridge_set_resumes", { token: getBridgeToken(), resumes: JSON.stringify(data) });
+  } catch (e) {
+    console.error("bridge résumés push failed", e);
   }
 }
 
