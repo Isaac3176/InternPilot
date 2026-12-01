@@ -85,16 +85,22 @@ function renderResult(res) {
 }
 
 async function runScan() {
+  // /ping is unauthenticated, so only an authenticated call proves the token works.
+  let pr = null;
+  try { pr = await sendBg({ type: "getProfile" }); } catch { /* handled below */ }
+  if (!pr || !pr.ok) {
+    status((pr && pr.error) || "Couldn't read your profile from the app.", "err");
+    $("headnote").textContent = "Not synced";
+    show("connect");
+    onlyState("idle");
+    return;
+  }
   status("Connected to InternPilot ✓", "ok");
   $("headnote").textContent = "Profile synced";
-  // résumé line from the bridge profile
-  try {
-    const pr = await sendBg({ type: "getProfile" });
-    if (pr && pr.ok && pr.data && pr.data.resumeName) {
-      $("resume-name").textContent = pr.data.resumeName;
-      show("resume");
-    }
-  } catch { /* ignore */ }
+  if (pr.data && pr.data.resumeName) {
+    $("resume-name").textContent = pr.data.resumeName;
+    show("resume");
+  }
   // scan the page
   try {
     const scan = await sendTab({ type: "scan" });
@@ -135,7 +141,9 @@ $("save-settings").onclick = async () => {
 };
 $("test").onclick = async () => {
   const r = await sendBg({ type: "ping" });
-  status(r && r.ok ? "Connected ✓" : "Not connected: " + (r && r.error), r && r.ok ? "ok" : "err");
+  if (!r || !r.ok) { status("Not connected: " + (r && r.error), "err"); return; }
+  const p = await sendBg({ type: "getProfile" }); // checks the token, unlike /ping
+  status(p && p.ok ? "Connected ✓" : (p && p.error) || "Token check failed.", p && p.ok ? "ok" : "err");
 };
 
 $("autofill").onclick = async () => {
@@ -151,12 +159,12 @@ $("autofill").onclick = async () => {
 
 $("save-only").onclick = async () => {
   const r = await sendBg({ type: "recordApplication", payload: { ...job, status: "interested" } });
-  status(r && r.ok ? "Saved to your tracker ✓" : "Error saving.", r && r.ok ? "ok" : "err");
+  status(r && r.ok ? "Saved to your tracker ✓" : "Error saving: " + ((r && r.error) || "unknown"), r && r.ok ? "ok" : "err");
 };
 
 $("log-applied").onclick = async () => {
   const r = await sendBg({ type: "recordApplication", payload: { ...job, status: "applied" } });
-  status(r && r.ok ? "Logged as applied ✓" : "Error saving.", r && r.ok ? "ok" : "err");
+  status(r && r.ok ? "Logged as applied ✓" : "Error saving: " + ((r && r.error) || "unknown"), r && r.ok ? "ok" : "err");
 };
 
 $("scan").onclick = runScan;

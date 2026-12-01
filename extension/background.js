@@ -13,6 +13,8 @@ async function bridge(path, method, body) {
     headers: { "Content-Type": "application/json", "X-IP-Token": token },
     body: body ? JSON.stringify(body) : undefined,
   });
+  // /ping needs no token, so a wrong token only shows up here — say so plainly.
+  if (res.status === 401) throw new Error("Token doesn't match the app — copy it again from InternPilot → Settings → Browser extension.");
   if (!res.ok) throw new Error(`Bridge responded ${res.status}`);
   return res.json();
 }
