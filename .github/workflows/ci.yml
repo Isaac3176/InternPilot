@@ -13,7 +13,9 @@ on:
 jobs:
   frontend:
     name: Test + build (frontend)
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest: Playwright's system deps are known-good
+    # here, and a silent image bump can't change what the job installs.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,8 +30,25 @@ jobs:
         run: npm run build
       - name: Bundle budget
         run: npm run check:bundle
+      - name: Cache Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # Ubuntu mirrors occasionally time out mid-download (apt exit 100), which
+      # failed whole runs. Make apt retry, and retry the install itself.
+      - name: Make apt retry slow mirrors
+        run: |
+          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
+          echo 'Acquire::http::Timeout "30";' | sudo tee -a /etc/apt/apt.conf.d/80-retries
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "Playwright install failed (attempt $attempt), retrying in 20s…"
+            sleep 20
+          done
+          exit 1
       - name: Fresh-user smoke test
         run: npm run test:e2e
 
