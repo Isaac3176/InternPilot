@@ -242,6 +242,18 @@ create table if not exists profiles (
   updated_at          timestamptz not null default now()
 );
 
+-- The original résumé file (PDF/DOCX) behind a résumé version, base64-encoded,
+-- so the browser extension can attach the right one when autofilling. Kept out
+-- of resume_versions so listing résumés never downloads the files.
+create table if not exists resume_files (
+  resume_version_id bigint primary key references resume_versions(id) on delete cascade,
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  file_name   text not null,
+  mime_type   text not null,
+  data_base64 text not null,
+  created_at  timestamptz not null default now()
+);
+
 -- Key/value store for things the desktop keeps in localStorage today
 -- (watchlist, ranking prefs, adaptive learning, answer vault, feedback).
 create table if not exists user_settings (
@@ -531,9 +543,29 @@ create trigger trg_assert_oa_attempt_refs
 before insert or update of application_id on oa_attempts
 for each row execute function app_private_assert_oa_attempt_refs();
 
+create or replace function app_private_assert_resume_file_refs()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not app_private_owned_row_exists('resume_versions', new.resume_version_id) then
+    raise exception 'resume_version_id must reference one of your resumes';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_assert_resume_file_refs on resume_files;
+create trigger trg_assert_resume_file_refs
+before insert or update of resume_version_id on resume_files
+for each row execute function app_private_assert_resume_file_refs();
+
 revoke execute on function app_private_owned_row_exists(text, bigint) from public, anon, authenticated;
 revoke execute on function app_private_assert_application_refs() from public, anon, authenticated;
 revoke execute on function app_private_assert_application_answer_refs() from public, anon, authenticated;
+revoke execute on function app_private_assert_resume_file_refs() from public, anon, authenticated;
 revoke execute on function app_private_assert_resume_bullet_refs() from public, anon, authenticated;
 revoke execute on function app_private_assert_interview_refs() from public, anon, authenticated;
 revoke execute on function app_private_assert_interview_experience_refs() from public, anon, authenticated;
@@ -554,7 +586,8 @@ begin
   foreach t in array array[
     'companies','resume_versions','applications','application_answers','resume_bullets','interviews',
     'interview_experiences','emails','tasks','contacts','referrals',
-    'contact_employment_history','profiles','user_settings','oa_attempts','coding_problems'
+    'contact_employment_history','profiles','user_settings','oa_attempts','coding_problems',
+    'resume_files'
   ] loop
     execute format('alter table %I enable row level security;', t);
     execute format('drop policy if exists own_rows on %I;', t);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   createResumeVersion,
   deleteResumeVersion,
@@ -7,6 +7,7 @@ import {
   updateResumeVersion,
 } from "../db/resumes";
 import type { ResumeVersion } from "../db/types";
+import { fileToResumeFile, listResumeFileNames, saveResumeFile } from "../db/resumeFiles";
 import { matchResume } from "../ai";
 import type { ResumeMatchResult } from "../ai/types";
 import { hasApiKey } from "../ai/settings";
@@ -28,6 +29,11 @@ export default function ResumeCenter() {
   const [versionMsg, setVersionMsg] = useState("");
   const [versionMsgKind, setVersionMsgKind] = useState<"success" | "error">("success");
   const [loadingVersions, setLoadingVersions] = useState(true);
+  // The imported file is kept so it can be stored with the version for the extension to upload.
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [fileNames, setFileNames] = useState<Map<number, string>>(new Map());
+  const attachInput = useRef<HTMLInputElement>(null);
+  const attachFor = useRef<number | null>(null);
 
   const [selectedId, setSelectedId] = useState<number | "">("");
   const [jobDescription, setJobDescription] = useState("");
@@ -40,6 +46,7 @@ export default function ResumeCenter() {
     setLoadingVersions(true);
     listResumeVersions()
       .then((rows) => { setVersions(rows); })
+      .then(() => listResumeFileNames().then(setFileNames).catch(() => setFileNames(new Map())))
       .catch((e) => { setVersionMsgKind("error"); setVersionMsg(userErrorMessage(e, "Couldn't load resume versions.")); })
       .finally(() => setLoadingVersions(false));
   }
@@ -48,6 +55,7 @@ export default function ResumeCenter() {
   function resetForm() {
     setForm(emptyForm);
     setEditingId(null);
+    setPendingFile(null);
   }
 
   function startEdit(v: ResumeVersion) {
@@ -63,6 +71,7 @@ export default function ResumeCenter() {
     setImportError("");
     try {
       const text = await extractTextFromFile(file);
+      setPendingFile(file);
       setForm((f) => ({
         ...f,
         content: text,
@@ -82,8 +91,10 @@ export default function ResumeCenter() {
     const payload = { name: form.name, target_role: form.targetRole, content: form.content };
     setVersionMsg("");
     try {
+      let id = editingId;
       if (editingId) await updateResumeVersion(editingId, payload);
-      else await createResumeVersion(payload);
+      else id = await createResumeVersion(payload);
+      if (pendingFile && id != null) await saveResumeFile(await fileToResumeFile(pendingFile, id));
       setVersionMsgKind("success");
       setVersionMsg(editingId ? "Resume version updated." : "Resume version saved.");
       resetForm();
@@ -91,6 +102,22 @@ export default function ResumeCenter() {
     } catch (e) {
       setVersionMsgKind("error");
       setVersionMsg(userErrorMessage(e, "Couldn't save this resume version."));
+    }
+  }
+
+  async function attachFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const id = attachFor.current;
+    if (!file || id == null) return;
+    try {
+      await saveResumeFile(await fileToResumeFile(file, id));
+      setVersionMsgKind("success");
+      setVersionMsg(`Attached ${file.name} — the extension will upload it when this résumé is the best fit.`);
+      load();
+    } catch (err) {
+      setVersionMsgKind("error");
+      setVersionMsg(userErrorMessage(err, "Couldn't attach that file."));
     }
   }
 
@@ -202,6 +229,7 @@ export default function ResumeCenter() {
 
       <div className="card">
         <h2>Resume versions</h2>
+        <input ref={attachInput} type="file" accept=".pdf,.docx" hidden onChange={attachFile} />
         {loadingVersions ? (
           <LoadingState title="Loading resumes" detail="Getting your saved versions." />
         ) : versions.length === 0 ? (
@@ -212,17 +240,23 @@ export default function ResumeCenter() {
         ) : (
           <table>
             <thead>
-              <tr><th>Name</th><th>Target role</th><th>Saved</th><th aria-label="Actions"></th></tr>
+              <tr><th>Name</th><th>Target role</th><th>File</th><th>Saved</th><th aria-label="Actions"></th></tr>
             </thead>
             <tbody>
               {versions.map((v) => (
                 <tr key={v.id}>
                   <td>{v.name}</td>
                   <td className="muted">{v.target_role ?? "—"}</td>
+                  <td className={fileNames.has(v.id) ? "" : "muted"} title={fileNames.has(v.id) ? "Uploaded by the extension when this résumé fits best" : "No file — the extension can't upload this résumé"}>
+                    {fileNames.get(v.id) ?? "—"}
+                  </td>
                   <td className="muted">{v.created_at?.slice(0, 10)}</td>
                   <td>
                     <div className="actions">
                       <button type="button" className="secondary small" onClick={() => startEdit(v)}>Edit</button>
+                      <button type="button" className="secondary small" onClick={() => { attachFor.current = v.id; attachInput.current?.click(); }}>
+                        {fileNames.has(v.id) ? "Replace file" : "Attach file"}
+                      </button>
                       <ConfirmAction className="danger small" message="Delete this resume version?" confirmLabel="Delete" onConfirm={() => removeVersion(v.id)}>
                         Delete
                       </ConfirmAction>

@@ -642,6 +642,21 @@ pub fn run() {
                   CREATE INDEX IF NOT EXISTS idx_applications_date_applied ON applications(date_applied);",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 15,
+            description: "create_resume_files",
+            // The original résumé file behind a version, so the extension can
+            // attach the best-fitting one. Separate from resume_versions so
+            // listing résumés never loads the file bytes.
+            sql: "CREATE TABLE IF NOT EXISTS resume_files (
+                    resume_version_id INTEGER PRIMARY KEY REFERENCES resume_versions(id) ON DELETE CASCADE,
+                    file_name         TEXT NOT NULL,
+                    mime_type         TEXT NOT NULL,
+                    data_base64       TEXT NOT NULL,
+                    created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+                  );",
+            kind: MigrationKind::Up,
+        },
     ];
 
     let bridge: SharedBridge = Arc::new(Mutex::new(BridgeState::default()));

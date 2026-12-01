@@ -104,6 +104,8 @@ export async function deleteResumeVersion(id: number): Promise<void> {
   // profile.preferred_resume_id has no FK, so ON DELETE SET NULL won't fire —
   // clear it here or it becomes a stale pointer that breaks later inserts.
   await db.execute("UPDATE profile SET preferred_resume_id = NULL WHERE preferred_resume_id = ?", [id]);
+  // SQLite only enforces ON DELETE CASCADE with foreign_keys on — remove the file explicitly.
+  await db.execute("DELETE FROM resume_files WHERE resume_version_id = ?", [id]);
   await db.execute("DELETE FROM resume_versions WHERE id = ?", [id]);
 }
 
