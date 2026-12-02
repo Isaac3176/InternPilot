@@ -31,7 +31,9 @@ export async function getProfileEmail(): Promise<string> {
 
 export interface GmailMessage {
   id: string;
+  threadId: string;
   from: string;
+  to: string;
   subject: string;
   date: string;
   snippet: string;
@@ -45,11 +47,50 @@ export async function listJobMessageIds(max = 25): Promise<string[]> {
 }
 
 export async function getMessage(id: string): Promise<GmailMessage> {
-  const data = await authedGet<{ snippet?: string; payload?: { headers?: GmailHeader[] } }>(
-    `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
+  const data = await authedGet<{ threadId?: string; snippet?: string; payload?: { headers?: GmailHeader[] } }>(
+    `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date`,
   );
   const headers = data.payload?.headers ?? [];
   const h = (name: string) =>
     headers.find((x) => x.name.toLowerCase() === name.toLowerCase())?.value ?? "";
-  return { id, from: h("From"), subject: h("Subject"), date: h("Date"), snippet: data.snippet ?? "" };
+  const to = [h("To"), h("Cc")].filter(Boolean).join(", ");
+  return { id, threadId: data.threadId ?? "", from: h("From"), to, subject: h("Subject"), date: h("Date"), snippet: data.snippet ?? "" };
+}
+
+/**
+ * Ids of mail you sent in the last `days` days, newest first. Only metadata and
+ * the snippet are read later, and only emails that match a tracked application
+ * are stored — the rest of your sent mail never leaves Gmail.
+ */
+export async function listSentMessageIds(days = 30, max = 100): Promise<string[]> {
+  const q = `in:sent newer_than:${days}d -in:chats`;
+  const ids: string[] = [];
+  let pageToken = "";
+  while (ids.length < max) {
+    const n = Math.min(100, max - ids.length);
+    const data = await authedGet<{ messages?: { id: string }[]; nextPageToken?: string }>(
+      `/messages?maxResults=${n}&q=${encodeURIComponent(q)}${pageToken ? `&pageToken=${pageToken}` : ""}`,
+    );
+    ids.push(...(data.messages ?? []).map((m) => m.id));
+    if (!data.nextPageToken) break;
+    pageToken = data.nextPageToken;
+  }
+  return ids;
+}
+
+export interface ThreadMessage {
+  from: string;
+  /** Epoch ms Gmail received/sent it. */
+  at: number;
+}
+
+/** Who wrote each message in a thread, and when — enough to spot a reply. */
+export async function getThreadMessages(threadId: string): Promise<ThreadMessage[]> {
+  const data = await authedGet<{ messages?: { internalDate?: string; payload?: { headers?: GmailHeader[] } }[] }>(
+    `/threads/${threadId}?format=metadata&metadataHeaders=From`,
+  );
+  return (data.messages ?? []).map((m) => ({
+    from: m.payload?.headers?.find((x) => x.name.toLowerCase() === "from")?.value ?? "",
+    at: Number(m.internalDate ?? 0),
+  }));
 }

@@ -161,6 +161,17 @@ create table if not exists emails (
   created_at     timestamptz not null default now()
 );
 
+-- Sent emails (to recruiters) and how each email was matched to an application.
+-- link_status: auto | confirmed | suggested | dismissed | manual.
+alter table emails add column if not exists direction                text;
+alter table emails add column if not exists thread_id                text;
+alter table emails add column if not exists recipient                text;
+alter table emails add column if not exists link_status              text;
+alter table emails add column if not exists suggested_application_id bigint references applications(id) on delete set null;
+alter table emails add column if not exists match_reason             text;
+alter table emails add column if not exists replied_at               timestamptz;
+create index if not exists idx_emails_application on emails(application_id);
+
 create table if not exists tasks (
   id             bigint generated always as identity primary key,
   user_id        uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -389,6 +400,9 @@ begin
   if not app_private_owned_row_exists('applications', new.application_id) then
     raise exception 'application_id must reference one of your applications';
   end if;
+  if not app_private_owned_row_exists('applications', new.suggested_application_id) then
+    raise exception 'suggested_application_id must reference one of your applications';
+  end if;
   return new;
 end;
 $$;
@@ -510,7 +524,7 @@ for each row execute function app_private_assert_interview_experience_refs();
 
 drop trigger if exists trg_assert_email_refs on emails;
 create trigger trg_assert_email_refs
-before insert or update of application_id on emails
+before insert or update of application_id, suggested_application_id on emails
 for each row execute function app_private_assert_email_refs();
 
 drop trigger if exists trg_assert_task_refs on tasks;

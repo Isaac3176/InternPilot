@@ -18,7 +18,7 @@ import {
 import { classifyEmail } from "../ai/email";
 import { hasApiKey } from "../ai/settings";
 import { isConnected } from "../gmail/config";
-import { syncGmail } from "../gmail/sync";
+import { syncGmail, syncSummary } from "../gmail/sync";
 import { userErrorMessage } from "../lib/errors";
 import { GMAIL_SYNC_ENABLED } from "../lib/features";
 import { EmptyState, LoadingState, PageNotice } from "../components/PageState";
@@ -66,7 +66,7 @@ export default function Emails() {
     setMessage("");
     try {
       const result = await syncGmail();
-      showInfo(`Synced Gmail: ${result.added} new email(s), ${result.classified} classified.`);
+      showInfo(syncSummary(result));
       load();
     } catch (e) {
       showError(e, "Couldn't sync Gmail.");

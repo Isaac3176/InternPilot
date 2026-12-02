@@ -360,8 +360,22 @@ export interface Email {
   confidence: number | null;
   application_id: number | null;
   gmail_id: string | null;
+  /** "sent" for mail you wrote; null/"received" for incoming mail. */
+  direction?: EmailDirection | null;
+  thread_id?: string | null;
+  /** Recipients of a sent email (raw To header). */
+  recipient?: string | null;
+  link_status?: EmailLinkStatus | null;
+  /** Best-guess application waiting for the user to confirm. */
+  suggested_application_id?: number | null;
+  match_reason?: string | null;
+  /** When someone answered in the email's thread. */
+  replied_at?: string | null;
   created_at: string;
 }
+
+export type EmailDirection = "sent" | "received";
+export type EmailLinkStatus = "auto" | "confirmed" | "suggested" | "dismissed" | "manual";
 
 /** Email joined with its linked application's company + role for display. */
 export interface EmailRow extends Email {

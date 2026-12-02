@@ -691,6 +691,23 @@ pub fn run() {
                   );",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 16,
+            description: "email_outreach_links",
+            // Emails you sent (to recruiters) alongside received ones, matched to
+            // an application. link_status: auto | confirmed | suggested | dismissed
+            // | manual. A suggestion waits in suggested_application_id until the
+            // user confirms it; replied_at is set when the thread gets an answer.
+            sql: "ALTER TABLE emails ADD COLUMN direction TEXT;
+                  ALTER TABLE emails ADD COLUMN thread_id TEXT;
+                  ALTER TABLE emails ADD COLUMN recipient TEXT;
+                  ALTER TABLE emails ADD COLUMN link_status TEXT;
+                  ALTER TABLE emails ADD COLUMN suggested_application_id INTEGER REFERENCES applications(id) ON DELETE SET NULL;
+                  ALTER TABLE emails ADD COLUMN match_reason TEXT;
+                  ALTER TABLE emails ADD COLUMN replied_at TEXT;
+                  CREATE INDEX IF NOT EXISTS idx_emails_application ON emails(application_id);",
+            kind: MigrationKind::Up,
+        },
     ];
 
     let bridge: SharedBridge = Arc::new(Mutex::new(BridgeState::default()));
