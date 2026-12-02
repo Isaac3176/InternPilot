@@ -1,6 +1,7 @@
 import { getDb } from "./index";
 import { upsertCompany } from "./companies";
 import { cloudMode, supabase, throwIfSupabaseError } from "../cloud/supabase";
+import { fetchAllPages } from "../cloud/paginate";
 import type { Application, ApplicationRow, Status } from "./types";
 import { E2E_SMOKE, e2eNextId, e2eRead, e2eWrite } from "../lib/e2e";
 
@@ -52,17 +53,21 @@ export async function listApplications(opts?: {
     return rows;
   }
   if (cloudMode()) {
-    let q = supabase.from("applications").select("*, companies(name), resume_versions(name)").order("date_saved", { ascending: false });
-    if (opts?.status && opts.status !== "all") q = q.eq("status", opts.status);
+    // `id` breaks ties between rows saved on the same date so pages don't overlap.
+    const query = () => {
+      let q = supabase.from("applications").select("*, companies(name), resume_versions(name)")
+        .order("date_saved", { ascending: false }).order("id", { ascending: false });
+      if (opts?.status && opts.status !== "all") q = q.eq("status", opts.status);
+      return q;
+    };
     // Search is matched client-side below (across the joined company name, which
     // Postgres can't filter on directly here) — a limit/offset would then apply to
     // the pre-search set and could return fewer than `limit` matches, so paging is
     // only pushed down to the query when there's no search term to post-filter by.
-    if (opts?.limit != null && !opts?.search?.trim()) {
-      const from = opts.offset ?? 0;
-      q = q.range(from, from + opts.limit - 1);
-    }
-    const { data, error } = await q;
+    // Otherwise fetch every page: one request stops at Supabase's 1,000-row cap.
+    const { data, error } = opts?.limit != null && !opts?.search?.trim()
+      ? await query().range(opts.offset ?? 0, (opts.offset ?? 0) + opts.limit - 1)
+      : await fetchAllPages((from, to) => query().range(from, to));
     throwIfSupabaseError(error);
     let rows = (data ?? []).map((r) => {
       const row = r as Record<string, unknown>;
@@ -285,7 +290,7 @@ export async function backfillDiagnostics(): Promise<number> {
     ["interested", "applied", "oa", "interview", "offer"].includes(status) ? status : "applied";
 
   if (cloudMode()) {
-    const { data, error } = await supabase.from("applications").select("id, status, date_saved, date_applied, discovered_at, applied_at, furthest_stage");
+    const { data, error } = await fetchAllPages((from, to) => supabase.from("applications").select("id, status, date_saved, date_applied, discovered_at, applied_at, furthest_stage").order("id").range(from, to));
     throwIfSupabaseError(error);
     const rows = (data ?? []) as ApplicationRow[];
     let n = 0;

@@ -1,5 +1,6 @@
 import { getDb } from "./index";
 import { cloudMode, supabase, throwIfSupabaseError } from "../cloud/supabase";
+import { fetchAllPages } from "../cloud/paginate";
 import { STATUSES, type ApplicationRow, type Status } from "./types";
 import { E2E_SMOKE, e2eRead } from "../lib/e2e";
 import { listApplications } from "./applications";
@@ -15,7 +16,7 @@ export async function getStatusCounts(): Promise<StatusCounts> {
     return { ...counts, total };
   }
   if (cloudMode()) {
-    const { data, error } = await supabase.from("applications").select("status");
+    const { data, error } = await fetchAllPages((from, to) => supabase.from("applications").select("status").order("id").range(from, to));
     throwIfSupabaseError(error);
     for (const r of data ?? []) { const s = r.status as Status; if (s in counts) counts[s] += 1; total += 1; }
     return { ...counts, total };
@@ -75,7 +76,7 @@ export async function getReferralStats(): Promise<ReferralStats> {
     return { referred, total: apps.length, rate: apps.length > 0 ? Math.round((referred / apps.length) * 100) : 0 };
   }
   if (cloudMode()) {
-    const { data, error } = await supabase.from("applications").select("referral");
+    const { data, error } = await fetchAllPages((from, to) => supabase.from("applications").select("referral").order("id").range(from, to));
     throwIfSupabaseError(error);
     let referred = 0; const total = (data ?? []).length;
     for (const r of data ?? []) if (r.referral && String(r.referral).trim()) referred += 1;
@@ -122,7 +123,7 @@ export async function getResumeVersionPerformance(): Promise<ResumeVersionPerf[]
   if (cloudMode()) {
     const [{ data: versions, error: versionsError }, { data: apps, error: appsError }] = await Promise.all([
       supabase.from("resume_versions").select("id, name"),
-      supabase.from("applications").select("resume_version_id, status"),
+      fetchAllPages((from, to) => supabase.from("applications").select("resume_version_id, status").order("id").range(from, to)),
     ]);
     throwIfSupabaseError(versionsError);
     throwIfSupabaseError(appsError);
@@ -201,7 +202,7 @@ export async function getConversionByOutreach(): Promise<OutreachBucket[]> {
 
   if (cloudMode()) {
     const [{ data: a, error: aError }, { data: r, error: rError }, { data: c, error: cError }] = await Promise.all([
-      supabase.from("applications").select("id, status, referral"),
+      fetchAllPages((from, to) => supabase.from("applications").select("id, status, referral").order("id").range(from, to)),
       supabase.from("referrals").select("application_id, contact_id, status"),
       supabase.from("contacts").select("id, relationship_type"),
     ]);
@@ -271,7 +272,7 @@ export async function getWeeklyApplications(weeks = 8): Promise<WeekBucket[]> {
       .map((r) => ({ d: r.date_applied ?? r.date_saved }))
       .filter((r) => !!r.d);
   } else if (cloudMode()) {
-    const { data, error } = await supabase.from("applications").select("date_applied, date_saved");
+    const { data, error } = await fetchAllPages((from, to) => supabase.from("applications").select("date_applied, date_saved").order("id").range(from, to));
     throwIfSupabaseError(error);
     rows = (data ?? [])
       .map((r) => ({ d: (r.date_applied ?? r.date_saved) as string }))

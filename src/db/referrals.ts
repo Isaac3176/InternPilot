@@ -1,5 +1,6 @@
 import { getDb, validFk, blankToNull } from "./index";
 import { cloudMode, supabase, throwIfSupabaseError } from "../cloud/supabase";
+import { fetchAllPages } from "../cloud/paginate";
 import type { ReferralRow, ReferralStatus, Status } from "./types";
 import { E2E_SMOKE } from "../lib/e2e";
 
@@ -195,7 +196,7 @@ export async function getNetworkingStats(): Promise<NetworkingStats> {
   } else if (cloudMode()) {
     const [{ data: r, error: rError }, { data: a, error: aError }] = await Promise.all([
       supabase.from("referrals").select("status, next_follow_up, application_id"),
-      supabase.from("applications").select("id, status"),
+      fetchAllPages((from, to) => supabase.from("applications").select("id, status").order("id").range(from, to)),
     ]);
     throwIfSupabaseError(rError);
     throwIfSupabaseError(aError);

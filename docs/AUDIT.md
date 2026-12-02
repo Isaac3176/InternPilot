@@ -59,9 +59,11 @@ need an account or config change.
    already loaded on demand — fetching its data at runtime is the best win.
 4. **[code] Upgrade Vitest 2 → 5** (with `@vitest/coverage-v8`) to clear the
    dev-only advisories. Expect small config changes; the test suite is the gate.
-5. **[code] Page through applications on the web.** `listApplications()` makes
-   one Supabase request, which returns at most 1,000 rows by default — beyond
-   that every count would be silently wrong.
+5. ~~**[code] Page through applications on the web.**~~ **Done (2026-12-02).**
+   Every full-table application query now goes through `fetchAllPages`
+   (`src/cloud/paginate.ts`), which reads 1,000-row pages until one comes back
+   short. Other tables (contacts, referrals, internships) still use a single
+   request; route them through the same helper if they can grow that large.
 6. **[code] Phone layout parity.** The phone shell (`src/mobile/ui`) lacks the
    Progress report, weekly check-in and tracker clean-up.
 7. **[code] Update the Tauri plugins together** (JS packages and Rust crates in
