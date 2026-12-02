@@ -48,6 +48,7 @@ export default function App() {
         { pushProfileToBridge, pushAnswersToBridge, pushResumesToBridge, startBridgeListener },
         { pushSnapshotToBridge, startMobileBridge },
         { checkWeeklyCheckInAndNotify },
+        { autoSyncGmail },
       ] = await Promise.all([
         import("./listings/notify"),
         import("./release/alerts"),
@@ -55,6 +56,7 @@ export default function App() {
         import("./bridge"),
         import("./mobile/sync"),
         import("./diagnostics/checkInNotify"),
+        import("./gmail/autoSync"),
       ]);
       if (cancelled) return;
       pushSnapshot = pushSnapshotToBridge;
@@ -62,6 +64,7 @@ export default function App() {
       checkRadarAndNotify();
       checkLiveAndNotify();
       checkWeeklyCheckInAndNotify().catch(console.error);
+      autoSyncGmail().catch(console.error);
       pushProfileToBridge();
       pushAnswersToBridge();
       pushResumesToBridge();
