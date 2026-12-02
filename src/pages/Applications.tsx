@@ -12,6 +12,11 @@ import MilestoneCelebration, { isMilestone, type Kind, type Terminal } from "../
 import CompanyLogo from "../components/CompanyLogo";
 import ConfirmAction from "../components/ConfirmAction";
 import CleanupModal from "../components/CleanupModal";
+import OutreachSuggestions from "../components/OutreachSuggestions";
+import { listEmails } from "../db/emails";
+import { EMAILS_SYNCED_EVENT } from "../gmail/events";
+import type { EmailRow } from "../db/types";
+import { summarizeOutreach, FOLLOW_UP_AFTER_DAYS, type OutreachSummary } from "../gmail/outreachMatch";
 import { userErrorMessage } from "../lib/errors";
 import { EmptyState, ErrorState, LoadingState, PageNotice } from "../components/PageState";
 
@@ -76,6 +81,22 @@ interface RowData {
   dupe: boolean;
   suspect: boolean;
   nx: Status | null;
+  outreach: OutreachSummary | undefined;
+}
+
+/** "Emailed" / "Follow up" / "Replied" chip for applications with linked recruiter emails. */
+function OutreachChip({ o }: { o: OutreachSummary }) {
+  const state = o.replied ? "replied" : o.followUpDue ? "followup" : "sent";
+  const text = o.replied ? "Replied" : o.followUpDue ? "Follow up" : o.sent > 1 ? `Emailed ×${o.sent}` : "Emailed";
+  const when = o.lastSent ? ` Last sent ${o.lastSent.slice(0, 10)}.` : "";
+  const why = o.replied ? " They wrote back." : o.followUpDue ? ` No reply after ${FOLLOW_UP_AFTER_DAYS}+ days.` : "";
+  const title = `You emailed about this role: ${o.subjects.slice(0, 3).map((s) => `"${s}"`).join(", ")}.${when}${why}`;
+  return (
+    <span className={`mailchip ${state}`} title={title} data-testid="outreach-chip">
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+      {text}
+    </span>
+  );
 }
 
 /** A group-header separator row (e.g. "Needs action · 2"), rendered as its own
@@ -114,7 +135,7 @@ const AppRow = memo(forwardRef<HTMLTableRowElement, {
 }>(function AppRow({
   data, isPopOpen, "data-index": dataIndex, onTogglePop, onClosePop, onChangeStatus, onAdvance, onEdit, onDelete,
 }, ref) {
-  const { row: r, tier, age, dupe, suspect, nx } = data;
+  const { row: r, tier, age, dupe, suspect, nx, outreach } = data;
   return (
     <tr ref={ref} data-index={dataIndex}>
       <td>
@@ -130,6 +151,7 @@ const AppRow = memo(forwardRef<HTMLTableRowElement, {
         <span className={`role ${suspect ? "suspect" : ""}`} title={r.role_title}>{r.role_title}</span>
         {suspect && <span className="flag" title="Looks like a page title, not a role — re-check the source.">Check title</span>}
         {dupe && <span className="flag" title="A near-identical row exists. Merge?">Possible dupe</span>}
+        {outreach && <OutreachChip o={outreach} />}
       </td>
       <td className="statuscell">
         <div className="stagecontrols">
@@ -183,6 +205,7 @@ const AppRow = memo(forwardRef<HTMLTableRowElement, {
 export default function Applications() {
   const navigate = useNavigate();
   const [all, setAll] = useState<ApplicationRow[]>([]);
+  const [emails, setEmails] = useState<EmailRow[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Status | "all">("all");
   const [modalOpen, setModalOpen] = useState(false);
@@ -197,8 +220,9 @@ export default function Applications() {
 
   const load = useCallback((clearMessage = true) => {
     setLoading(true);
-    listApplications({ search, status: "all" })
-      .then((rows) => { setAll(rows); if (clearMessage) { setError(""); setNotice(""); } })
+    // Emails are a bonus on this page — if they fail to load, the tracker still shows.
+    Promise.all([listApplications({ search, status: "all" }), listEmails().catch(() => [] as EmailRow[])])
+      .then(([rows, mail]) => { setAll(rows); setEmails(mail); if (clearMessage) { setError(""); setNotice(""); } })
       .catch((e) => setError(userErrorMessage(e, "Couldn't load applications.")))
       .finally(() => setLoading(false));
   }, [search]);
@@ -207,7 +231,11 @@ export default function Applications() {
   useEffect(() => {
     const onRecorded = () => load();
     window.addEventListener(APP_RECORDED_EVENT, onRecorded);
-    return () => window.removeEventListener(APP_RECORDED_EVENT, onRecorded);
+    window.addEventListener(EMAILS_SYNCED_EVENT, onRecorded);
+    return () => {
+      window.removeEventListener(APP_RECORDED_EVENT, onRecorded);
+      window.removeEventListener(EMAILS_SYNCED_EVENT, onRecorded);
+    };
   }, [load]);
 
   // Close the status popover on any outside click.
@@ -252,6 +280,17 @@ export default function Applications() {
     return isSuspectTitle(r.role_title);
   }
 
+  // Recruiter emails linked by Gmail sync, rolled up per application.
+  const outreach = useMemo(() => {
+    const statusOf = new Map(all.map((a) => [a.id, a.status]));
+    return summarizeOutreach(emails, (id) => statusOf.get(id));
+  }, [emails, all]);
+  const suggestions = useMemo(() => {
+    const ids = new Set(all.map((a) => a.id));
+    return emails.filter((e) => e.link_status === "suggested" && e.application_id == null &&
+      (e.suggested_application_id == null || ids.has(e.suggested_application_id)));
+  }, [emails, all]);
+
   const view = useMemo(() => {
     const rows = filter === "all" ? all : all.filter((r) => r.status === filter);
     return [...rows].sort((a, b) => {
@@ -286,9 +325,10 @@ export default function Applications() {
       dupe: isDupe(r),
       suspect: isSuspect(r),
       nx: NEXT[r.status],
+      outreach: outreach.get(r.id),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [view, groupCounts, dupeIds]);
+  }), [view, groupCounts, dupeIds, outreach]);
 
   // Flattened so the group-header separators are their own virtual items —
   // each entry maps 1:1 to exactly one rendered <tr>, which the row
@@ -451,6 +491,8 @@ export default function Applications() {
           <button onClick={openNew}>+ New application</button>
         </div>
       </div>
+
+      <OutreachSuggestions emails={suggestions} apps={all} onChanged={() => load(false)} />
 
       <div className="filters">
         <label className="search">

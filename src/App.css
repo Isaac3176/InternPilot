@@ -2575,6 +2575,20 @@ button.small { padding: 5px 10px; font-size: 12.5px; }
 .apps .role { font-size: 13px; line-height: 1.5; font-weight: 500; color: var(--ink-2); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .apps .role.suspect { color: var(--muted); }
 .apps .flag { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 9px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; background: var(--warn-soft); color: var(--warn); padding: 2px 6px; border-radius: 5px; margin-left: 7px; cursor: help; }
+/* Recruiter emails linked to an application (Gmail sync). */
+.apps .mailchip { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 9px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; margin-left: 7px; cursor: help; background: var(--accent-soft); color: var(--accent-ink, var(--accent)); }
+.apps .mailchip.followup { background: var(--warn-soft); color: var(--warn); }
+.apps .mailchip.replied { background: var(--good-soft); color: var(--good); }
+.outreach-suggest { border: 1px solid var(--accent-line, var(--line)); background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; }
+.outreach-suggest .os-head { all: unset; display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; }
+.outreach-suggest .os-head span { color: var(--accent); font-size: 12.5px; font-weight: 600; }
+.outreach-suggest ul { list-style: none; margin: 10px 0 2px; padding: 0; display: grid; gap: 8px; }
+.outreach-suggest li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; background: var(--surface, var(--bg)); border-radius: 9px; padding: 8px 10px; }
+.outreach-suggest .os-mail { display: grid; min-width: 0; flex: 1 1 260px; }
+.outreach-suggest .os-subj { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outreach-suggest .os-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outreach-suggest .os-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.outreach-suggest .os-acts button, .outreach-suggest .os-acts select { width: auto; font-size: 12.5px; padding: 5px 10px; max-width: 260px; }
 
 /* status control */
 .apps .statuscell { position: relative; }

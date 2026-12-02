@@ -194,7 +194,7 @@ export interface OutreachSummary {
  * application hasn't moved past "applied" on its own.
  */
 export function summarizeOutreach(
-  emails: { application_id: number | null; direction: string | null; received_at: string | null; replied_at: string | null; subject: string | null }[],
+  emails: { application_id: number | null; direction?: string | null; received_at: string | null; replied_at?: string | null; subject: string | null }[],
   statusOf: (applicationId: number) => string | undefined,
   today: Date = new Date(),
 ): Map<number, OutreachSummary> {
