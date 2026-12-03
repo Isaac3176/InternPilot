@@ -9,6 +9,7 @@ import {
   saveTokens,
   type GmailTokens,
 } from "./config";
+import { explainConsentError, explainTokenError } from "./errors";
 
 const AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -56,7 +57,7 @@ export async function connectGmail(): Promise<void> {
           const u = new URL(url);
           const err = u.searchParams.get("error");
           const code = u.searchParams.get("code");
-          if (err) reject(new Error(`Google returned an error: ${err}`));
+          if (err) reject(new Error(explainConsentError(err, clientId)));
           else if (code) resolve(code);
         } catch (e) {
           reject(e instanceof Error ? e : new Error(String(e)));
@@ -104,7 +105,7 @@ async function exchangeCode(code: string, verifier: string, redirectUri: string)
     body: body.toString(),
   });
   if (!res.ok) {
-    throw new Error(`Token exchange failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+    throw new Error(explainTokenError(res.status, await res.text(), getClientId(), "exchange"));
   }
   const data = await res.json();
   if (!data.refresh_token) {
@@ -137,7 +138,11 @@ export async function getValidAccessToken(): Promise<string> {
     body: body.toString(),
   });
   if (!res.ok) {
-    throw new Error(`Token refresh failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+    const text = await res.text();
+    // An expired/revoked refresh token never works again — disconnect so Settings
+    // offers "Connect Gmail" instead of a connection that silently fails.
+    if (/invalid_grant/.test(text)) clearTokens();
+    throw new Error(explainTokenError(res.status, text, getClientId(), "refresh"));
   }
   const data = await res.json();
   const updated: GmailTokens = {

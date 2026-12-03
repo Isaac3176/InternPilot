@@ -728,8 +728,9 @@ export default function Settings() {
         ) : connected ? (
           <>
             <p className="hint mb-md">
-              Connected{getTokens()?.email ? ` as ${getTokens()?.email}` : ""}. InternPilot reads only job-related
-              messages (read-only scope) and never modifies your inbox.
+              Connected{getTokens()?.email ? ` as ${getTokens()?.email}` : ""}. InternPilot reads job-related
+              messages and your sent mail (read-only scope), keeps only emails that match a tracked application,
+              and never modifies your inbox.
             </p>
             <button type="button" className="danger" onClick={disconnect}>Disconnect Gmail</button>
           </>
