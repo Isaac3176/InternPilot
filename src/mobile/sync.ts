@@ -12,7 +12,8 @@ import { listInterviews } from "../db/interviews";
 import { getStatusCounts, getWeeklyApplications } from "../db/metrics";
 import { getNextActions } from "../actions/engine";
 import { getOpportunityQueue } from "../ranking/queue";
-import type { ApplicationRow, Status } from "../db/types";
+import { STATUSES, type ApplicationRow, type Status } from "../db/types";
+import { cleanText, httpUrlOrNull } from "../lib/sanitize";
 
 function daysSince(d: string | null): number {
   if (!d) return 999;
@@ -89,9 +90,10 @@ export async function startMobileBridge(): Promise<void> {
     const a = event.payload ?? {};
     try {
       if (a.type === "queue") {
-        const url = (a.url as string) || null;
-        const company = (a.company as string) ?? "";
-        const title = (a.title as string) || "Application";
+        // The phone reaches this over Wi-Fi — treat every field as untrusted.
+        const url = httpUrlOrNull(a.url);
+        const company = cleanText(a.company, 200);
+        const title = cleanText(a.title, 300, "Application");
         const existing = await listApplications();
         // Dedupe by URL when present, otherwise by company+title so repeated taps
         // on a url-less role don't pile up duplicates.
@@ -101,8 +103,8 @@ export async function startMobileBridge(): Promise<void> {
         if (!dup) {
           await createApplication({ company_name: company, role_title: title, job_link: url, status: "interested" });
         }
-      } else if (a.type === "status" && typeof a.appId === "number") {
-        await setApplicationStatus(a.appId, a.status as Status);
+      } else if (a.type === "status" && Number.isInteger(a.appId) && STATUSES.includes(a.status as Status)) {
+        await setApplicationStatus(a.appId as number, a.status as Status);
       }
       // App.tsx listens for this and re-pushes the snapshot — no direct push here.
       window.dispatchEvent(new CustomEvent(APP_RECORDED_EVENT));

@@ -9,6 +9,7 @@ import { classifyEmail } from "../ai/email";
 import { getReusableAnswers } from "../apply/answers";
 import { CATEGORY_TO_STATUS, STATUS_LABELS, WORK_AUTH_LABELS, type WorkAuth } from "../db/types";
 import { notify } from "../lib/notify";
+import { cleanText, httpUrlOrNull } from "../lib/sanitize";
 import { APP_RECORDED_EVENT, getBridgeToken } from "./shared";
 
 export { APP_RECORDED_EVENT, BRIDGE_PORT, getBridgeToken } from "./shared";
@@ -149,7 +150,7 @@ export async function startBridgeListener(onRecorded?: () => void): Promise<void
     const p = event.payload ?? {};
     try {
       // Don't create a duplicate if this posting URL is already tracked.
-      const url = p.url || null;
+      const url = httpUrlOrNull(p.url);
       if (url) {
         const existing = await listApplications();
         if (existing.some((a) => a.job_link === url)) {
@@ -161,10 +162,10 @@ export async function startBridgeListener(onRecorded?: () => void): Promise<void
       }
       const status = p.status === "interested" ? "interested" : "applied";
       await createApplication({
-        company_name: p.company ?? "",
-        role_title: p.title || p.role || "Application",
+        company_name: cleanText(p.company, 200),
+        role_title: cleanText(p.title, 300) || cleanText(p.role, 300, "Application"),
         job_link: url,
-        location: p.location || null,
+        location: cleanText(p.location, 200) || null,
         status,
         date_applied: status === "applied" ? new Date().toISOString().slice(0, 10) : null,
       });

@@ -10,6 +10,7 @@ import OASimulation from "../components/OASimulation";
 import ConfirmAction from "../components/ConfirmAction";
 import { reportError } from "../lib/report";
 import { userErrorMessage } from "../lib/errors";
+import { httpUrlOrNull } from "../lib/sanitize";
 
 type Tab = "today" | "progress" | "history";
 
@@ -265,7 +266,7 @@ function HistoryTab({ problems, oas, onDelete }: { problems: CodingProblem[]; oa
           <tbody>
             {problems.map((p) => (
               <tr key={p.id}>
-                <td>{p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.name}</a> : p.name}</td>
+                <td>{httpUrlOrNull(p.url) ? <a href={httpUrlOrNull(p.url)!} target="_blank" rel="noreferrer">{p.name}</a> : p.name}</td>
                 <td className="prep-hist-pat">{p.patterns.join(", ")}</td>
                 <td>{p.difficulty ?? "—"}</td>
                 <td><span className={`prep-res ${p.result}`}>{p.result ?? "—"}</span></td>
