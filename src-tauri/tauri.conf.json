@@ -20,7 +20,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src ipc: http://ipc.localhost 'self' https://sdminkbpouqdjgqawdqc.supabase.co wss://sdminkbpouqdjgqawdqc.supabase.co https://api.openai.com https://raw.githubusercontent.com https://zshah101.github.io https://*.greenhouse.io https://*.ashbyhq.com https://*.lever.co https://*.workdayjobs.com https://*.myworkdayjobs.com https://*.icims.com https://api.smartrecruiters.com https://logo.clearbit.com https://img.logo.dev https://*.ingest.us.sentry.io; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      "devCsp": null
     }
   },
   "bundle": {
