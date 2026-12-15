@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { listApplications } from "../db/applications";
+import { listEmails } from "../db/emails";
+import { outreachImpact, type OutreachImpact } from "../diagnostics/outreachImpact";
 import { reportError } from "../lib/report";
 import { downloadText } from "../lib/download";
 import { hasApiKey } from "../ai/settings";
@@ -10,17 +12,21 @@ import {
   buildProgressReport, templateSummary, reportToMarkdown, reportFileName, FOLLOW_UP_DAYS,
   type ProgressReport, type ReportSummary,
 } from "../diagnostics/progressReport";
-import type { ApplicationRow } from "../db/types";
+import type { ApplicationRow, EmailRow } from "../db/types";
 
 const STATUS_TEXT: Record<string, string> = { applied: "Waiting", oa: "Assessment", interview: "Interview", offer: "Offer", rejected: "Rejected" };
 
 export default function ProgressReportPage() {
   const [apps, setApps] = useState<ApplicationRow[] | null>(null);
+  const [emails, setEmails] = useState<EmailRow[]>([]);
   useEffect(() => {
     listApplications().then(setApps).catch((e) => { reportError("progress report: load applications", e); setApps([]); });
+    // Optional: only linked recruiter emails feed the outreach comparison.
+    listEmails().then(setEmails).catch(() => setEmails([]));
   }, []);
 
   const report = useMemo(() => (apps ? buildProgressReport(apps) : null), [apps]);
+  const outreach = useMemo(() => (apps ? outreachImpact(apps, emails) : null), [apps, emails]);
   const [aiSummary, setAiSummary] = useState<ReportSummary | null>(null);
   const [note, setNote] = useState("");
   const [writing, setWriting] = useState(false);
@@ -53,7 +59,7 @@ export default function ProgressReportPage() {
           <p>How your search is going, from everything in your tracker.</p>
         </div>
         <div className="report-actions">
-          <button type="button" onClick={() => downloadText(reportFileName(report), reportToMarkdown(report, summary), "text/markdown;charset=utf-8")} disabled={report.totals.tracked === 0}>
+          <button type="button" onClick={() => downloadText(reportFileName(report), reportToMarkdown(report, summary, outreach), "text/markdown;charset=utf-8")} disabled={report.totals.tracked === 0}>
             Download report
           </button>
           <button type="button" className="secondary" onClick={() => downloadText(csvFileName(), "﻿" + applicationsToCsv(apps ?? []), "text/csv;charset=utf-8")} disabled={report.totals.tracked === 0}>
@@ -77,6 +83,7 @@ export default function ProgressReportPage() {
       <WaitingCard r={report} />
       <OACard r={report} />
       <FollowUpCard r={report} />
+      <OutreachCard o={outreach} />
       <IssuesCard r={report} />
 
       <section className="diag-card">
@@ -170,6 +177,36 @@ function FollowUpCard({ r }: { r: ProgressReport }) {
       <h2>Worth a follow-up</h2>
       <p className="diag-sub">Waiting {FOLLOW_UP_DAYS}+ days, oldest first. Check the portal, then message a recruiter or contact if you have one.</p>
       <AppTable head={["Applied", "Days waiting"]} rows={r.followUps.map((f) => ({ app: f.app, cols: [f.appliedOn ?? "", f.daysWaiting ?? ""] }))} />
+    </section>
+  );
+}
+
+function OutreachCard({ o }: { o: OutreachImpact | null }) {
+  if (!o) return null;
+  const rows: [string, typeof o.emailed][] = [["Emailed a recruiter", o.emailed], ["Didn't", o.notEmailed]];
+  return (
+    <section className="diag-card" data-testid="outreach-impact">
+      <h2>Recruiter emails</h2>
+      <p className="diag-sub">{o.verdict}</p>
+      <div className="report-table-wrap">
+        <table className="seg-table report-table">
+          <thead><tr><th></th><th>Applications</th><th>Heard back</th><th>Reached an assessment</th></tr></thead>
+          <tbody>
+            {rows.map(([label, g]) => (
+              <tr key={label}>
+                <td className="seg-name">{label}</td>
+                <td className="mono">{g.applications}</td>
+                <td className="mono">{g.heardBackPct}%</td>
+                <td className="mono">{g.advancedPct}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="diag-caveat">
+        {o.recruiterReplies} recruiter{o.recruiterReplies === 1 ? "" : "s"} wrote back. Correlation, not cause — you may email about the roles you're strongest for.
+        Emails come from Gmail sync; link any it missed on the <Link to="/emails">Emails</Link> page.
+      </p>
     </section>
   );
 }

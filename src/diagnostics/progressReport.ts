@@ -10,6 +10,7 @@
  */
 import type { ApplicationRow } from "../db/types";
 
+import type { OutreachImpact } from "./outreachImpact";
 const DAY = 86_400_000;
 /** Same threshold as GHOST_DAYS in db/applications — the point a follow-up is worth sending. */
 export const FOLLOW_UP_DAYS = 21;
@@ -236,7 +237,7 @@ function table(head: string[], body: (string | number | null)[][]): string {
 /** Unescaped — table() escapes every cell, link text included. */
 const roleCell = (a: ApplicationRow) => a.job_link ? `[${a.role_title}](<${a.job_link}>)` : a.role_title;
 
-export function reportToMarkdown(r: ProgressReport, s: ReportSummary): string {
+export function reportToMarkdown(r: ProgressReport, s: ReportSummary, outreach?: OutreachImpact | null): string {
   const t = r.totals;
   const out: string[] = [
     "# Application progress report",
@@ -267,6 +268,15 @@ export function reportToMarkdown(r: ProgressReport, s: ReportSummary): string {
   if (r.followUps.length) {
     out.push(`## Worth a follow-up (${FOLLOW_UP_DAYS}+ days, oldest first)`,
       table(["Company", "Role", "Applied", "Days waiting"], r.followUps.map((f) => [companyOf(f.app), roleCell(f.app), f.appliedOn, f.daysWaiting])));
+  }
+  if (outreach) {
+    const o = outreach;
+    out.push("## Recruiter emails", o.verdict,
+      table(["", "Applications", "Heard back", "Reached an assessment"], [
+        ["Emailed a recruiter", o.emailed.applications, `${o.emailed.heardBackPct}%`, `${o.emailed.advancedPct}%`],
+        ["Didn't", o.notEmailed.applications, `${o.notEmailed.heardBackPct}%`, `${o.notEmailed.advancedPct}%`],
+      ]),
+      `*${plural(o.recruiterReplies, "recruiter")} wrote back. Correlation, not cause — you may email about the roles you're strongest for.*`);
   }
   if (r.topCompanies.length) {
     out.push("## Most-applied companies", r.topCompanies.map((c) => `- ${c.company}: ${c.count}`).join("\n"));

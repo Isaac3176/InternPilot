@@ -98,4 +98,11 @@ test("Gmail sync links emails you sent to recruiters onto the tracker", async ({
   await page.reload();
   await expect(row("Technology Internship", "Capital One").getByTestId("outreach-chip")).toHaveText("Emailed");
   await expect(row("Software Engineer Intern", "Gusto").getByTestId("outreach-chip")).toHaveText("Replied");
+
+  // The progress report compares emailed vs not-emailed applications.
+  await page.goto("/report");
+  const impact = page.getByTestId("outreach-impact");
+  await expect(impact).toContainText("Too early to compare — 3 emailed applications so far");
+  await expect(impact.locator("tr", { hasText: "Emailed a recruiter" })).toContainText("3");
+  await expect(impact).toContainText("1 recruiter wrote back");
 });

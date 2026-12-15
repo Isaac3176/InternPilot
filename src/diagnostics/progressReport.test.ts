@@ -72,6 +72,18 @@ describe("buildProgressReport", () => {
     expect(md).toContain("A \\| B");
   });
 
+  it("adds the recruiter-email comparison only when there is one", () => {
+    const base = buildProgressReport([mkApp({})], NOW);
+    expect(reportToMarkdown(base, templateSummary(base))).not.toContain("## Recruiter emails");
+    const g = { applications: 6, heardBack: 3, advanced: 1, heardBackPct: 50, advancedPct: 17 };
+    const md = reportToMarkdown(base, templateSummary(base), {
+      emailed: g, notEmailed: { ...g, applications: 20, heardBackPct: 25 }, recruiterReplies: 2, enoughData: true, verdict: "Emailing helps.",
+    });
+    expect(md).toContain("## Recruiter emails");
+    expect(md).toContain("| Emailed a recruiter | 6 | 50% | 17% |");
+    expect(md).toContain("2 recruiters wrote back");
+  });
+
   it("handles an empty tracker", () => {
     const empty = buildProgressReport([], NOW);
     expect(empty.totals.applications).toBe(0);
