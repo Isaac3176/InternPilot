@@ -16,12 +16,12 @@ vi.mock("../db/emails", () => ({
   setEmailClassification: async () => {},
   markEmailReplied: async (id: number, at: string) => { store = store.map((e) => (e.id === id ? { ...e, replied_at: at } : e)); },
 }));
-vi.mock("../db/applications", () => ({
-  listApplications: async () => [
+const APPS = [
     { id: 10, company_name: "Gusto", role_title: "Software Engineer Intern", status: "applied", date_applied: "2026-11-20", date_saved: "2026-11-20" },
     { id: 11, company_name: "Capital One", role_title: "Technology Internship", status: "applied", date_applied: "2026-11-25", date_saved: "2026-11-25" },
-  ],
-}));
+];
+let apps = APPS;
+vi.mock("../db/applications", () => ({ listApplications: async () => apps }));
 vi.mock("../ai/email", () => ({ classifyEmail: async () => ({ category: "other", confidence: 0.5 }) }));
 vi.mock("./config", () => ({ getTokens: () => ({ email: "me@gmail.com" }), saveTokens: () => {} }));
 
@@ -31,12 +31,13 @@ const MESSAGES: Record<string, { threadId: string; from: string; to: string; sub
   s3: { threadId: "t3", from: "me@gmail.com", to: "mom@gmail.com", subject: "Dinner", date: "Wed, 26 Nov 2026 10:00:00 -0500", snippet: "See you" },
   r1: { threadId: "t1", from: "Jane <jane@gusto.com>", to: "me@gmail.com", subject: "Re: Software Engineer Intern application", date: "Mon, 24 Nov 2026 09:00:00 -0500", snippet: "Thanks for reaching out" },
 };
+const fetched: string[] = [];
 const listSent = vi.fn(async () => ["s1", "s2", "s3"]);
 vi.mock("./api", () => ({
   getProfileEmail: async () => "me@gmail.com",
   listJobMessageIds: async () => ["r1", "s1"],
   listSentMessageIds: (...a: unknown[]) => listSent(...(a as [])),
-  getMessage: async (id: string) => ({ id, ...MESSAGES[id] }),
+  getMessage: async (id: string) => { fetched.push(id); return { id, ...MESSAGES[id] }; },
   getThreadMessages: async (threadId: string) => threadId === "t1"
     ? [{ from: "me@gmail.com", at: Date.parse("2026-11-21T15:00:00Z") }, { from: "Jane <jane@gusto.com>", at: Date.parse("2026-11-24T14:00:00Z") }]
     : [{ from: "me@gmail.com", at: Date.parse("2026-11-26T15:00:00Z") }],
@@ -51,7 +52,7 @@ vi.stubGlobal("localStorage", {
 const { syncGmail } = await import("./sync");
 
 describe("syncGmail outreach", () => {
-  beforeEach(() => { store = []; created.length = 0; localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-02T12:00:00Z")); });
+  beforeEach(() => { store = []; apps = APPS; created.length = 0; fetched.length = 0; localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-02T12:00:00Z")); });
 
   it("links sent recruiter emails, asks about close calls, skips personal mail, and spots replies", async () => {
     const r = await syncGmail();
@@ -71,8 +72,21 @@ describe("syncGmail outreach", () => {
     await syncGmail();
     expect(listSent).toHaveBeenLastCalledWith(120, 400);
     const before = created.length;
+    fetched.length = 0;
     await syncGmail();
+    expect(fetched).toEqual([]);
     expect(listSent).toHaveBeenLastCalledWith(30, 100);
     expect(created.length).toBe(before);
+  });
+
+  it("links an email sent before its application was added to the tracker", async () => {
+    apps = APPS.filter((a) => a.company_name !== "Capital One");
+    await syncGmail();
+    expect(store.find((e) => e.gmail_id === "s2")).toBeUndefined();
+
+    apps = APPS;
+    await syncGmail();
+    expect(store.find((e) => e.gmail_id === "s2")).toMatchObject({ suggested_application_id: 11, link_status: "suggested" });
+    expect(store.filter((e) => e.gmail_id === "s1")).toHaveLength(1);
   });
 });

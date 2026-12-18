@@ -16,8 +16,10 @@ export interface SyncResult {
   replies: number;
 }
 
-/** Sent emails already looked at and found unrelated — not fetched again. */
+/** Sent emails that matched nothing. Not fetched again until the tracker changes. */
 const SKIPPED_KEY = "internpilot.gmail.sentSkipped.v1";
+/** The applications the skipped list was checked against (see trackerSignature). */
+const SKIPPED_FOR_KEY = "internpilot.gmail.sentSkippedFor.v1";
 /** Set once the first, longer look-back over sent mail has run. */
 const BACKFILL_KEY = "internpilot.gmail.sentBackfill.v1";
 const MAX_SKIPPED = 3000;
@@ -29,11 +31,30 @@ function normalizeDate(raw: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
-function readSkipped(): Set<string> {
-  try { return new Set(JSON.parse(localStorage.getItem(SKIPPED_KEY) ?? "[]") as string[]); } catch { return new Set(); }
+/** Changes when an application is added, removed, or has its company or role edited. */
+function trackerSignature(apps: MatchableApplication[]): string {
+  return JSON.stringify(apps.map((a) => [a.id, a.company_name, a.role_title]).sort((a, b) => Number(a[0]) - Number(b[0])));
 }
-function writeSkipped(s: Set<string>): void {
-  try { localStorage.setItem(SKIPPED_KEY, JSON.stringify([...s].slice(-MAX_SKIPPED))); } catch { /* ignore */ }
+
+/**
+ * Emails to leave alone this sync. Empty when the tracker changed, because an
+ * email sent before its application was recorded can match now.
+ */
+function readSkipped(signature: string): Set<string> {
+  try {
+    if (localStorage.getItem(SKIPPED_FOR_KEY) !== signature) return new Set();
+    return new Set(JSON.parse(localStorage.getItem(SKIPPED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function writeSkipped(s: Set<string>, signature: string): void {
+  try {
+    localStorage.setItem(SKIPPED_KEY, JSON.stringify([...s].slice(-MAX_SKIPPED)));
+    localStorage.setItem(SKIPPED_FOR_KEY, signature);
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Run `fn` over `items`, a few at a time (Gmail allows parallel reads; be polite). */
@@ -129,7 +150,8 @@ export async function syncGmail(): Promise<SyncResult> {
   // First sync looks back further so emails sent after earlier applications count.
   let backfilled = false;
   try { backfilled = localStorage.getItem(BACKFILL_KEY) === "1"; } catch { /* ignore */ }
-  const skipped = readSkipped();
+  const signature = trackerSignature(matchable);
+  const skipped = readSkipped(signature);
   const sentIds = (await listSentMessageIds(backfilled ? 30 : 120, backfilled ? 100 : 400))
     .filter((id) => !existing.has(id) && !skipped.has(id));
   const sent: GmailMessage[] = await pool(sentIds, 5, getMessage);
@@ -148,7 +170,7 @@ export async function syncGmail(): Promise<SyncResult> {
     result.added++;
     if (m.status === "auto") result.sentLinked++; else result.suggested++;
   }
-  writeSkipped(skipped);
+  writeSkipped(skipped, signature);
   try { localStorage.setItem(BACKFILL_KEY, "1"); } catch { /* ignore */ }
 
   // ── Did anyone answer? ─────────────────────────────────────────────────────
