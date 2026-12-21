@@ -54,9 +54,11 @@ need an account or config change.
    sits in `localStorage`. Now that every request goes through
    `src/ai/openai.ts`, swapping it for a Supabase Edge Function is a one-file
    change on the client side.
-3. **[code] Free up bundle headroom.** At 94% of budget, a couple more features
-   will fail CI. The `radar` chunk (~95 KiB gzip) is the largest app chunk not
-   already loaded on demand — fetching its data at runtime is the best win.
+3. ~~**[code] Free up bundle headroom.**~~ **Done (2026-12-21).** The release
+   history dataset is now a separate hashed JSON file that `loadReleaseHistory()`
+   fetches when a forecast is needed, not part of the JavaScript. JavaScript
+   went from 1,164.9 to 1,073.9 KiB gzip (89% of the 1,210 KiB budget), and the
+   Radar and Home pages no longer wait for the data before rendering.
 4. **[code] Upgrade Vitest 2 → 5** (with `@vitest/coverage-v8`) to clear the
    dev-only advisories. Expect small config changes; the test suite is the gate.
 5. ~~**[code] Page through applications on the web.**~~ **Done (2026-12-02).**
