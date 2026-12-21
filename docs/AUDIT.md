@@ -59,8 +59,9 @@ need an account or config change.
    fetches when a forecast is needed, not part of the JavaScript. JavaScript
    went from 1,164.9 to 1,073.9 KiB gzip (89% of the 1,210 KiB budget), and the
    Radar and Home pages no longer wait for the data before rendering.
-4. **[code] Upgrade Vitest 2 → 5** (with `@vitest/coverage-v8`) to clear the
-   dev-only advisories. Expect small config changes; the test suite is the gate.
+4. ~~**[code] Upgrade Vitest 2 → 5.**~~ **Done (2026-12-21).** Vitest and
+   `@vitest/coverage-v8` are on 5.1.2, and `npm audit` reports 0
+   vulnerabilities across all dependencies. No config changes were needed.
 5. ~~**[code] Page through applications on the web.**~~ **Done (2026-12-02).**
    Every full-table application query now goes through `fetchAllPages`
    (`src/cloud/paginate.ts`), which reads 1,000-row pages until one comes back
