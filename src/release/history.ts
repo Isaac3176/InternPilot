@@ -7,19 +7,32 @@
  * history.mjs) — each role carries a real date_posted, so we get the first-post
  * date per company/family/season. We map each cycle's month/day onto the
  * upcoming cycle; confidence rises with more cycles and tighter agreement.
+ *
+ * The dataset is about 450 KB, so it isn't bundled into the app's JavaScript.
+ * Vite emits it as its own hashed file, and loadReleaseHistory() downloads it
+ * the first time a forecast is needed.
  */
-import bundle from "./release-history.json";
+import historyUrl from "./release-history.json?url";
 import { getObserved } from "./observed";
 
 export type RoleFamily = "software" | "ml-data" | "hardware" | "quant" | "other";
 
 interface CycleStat { e: number; n: number } // earliest posting (unix s), role count
 interface CompanyRecord { name: string; fam: Record<string, Record<string, CycleStat>> }
-interface Bundle { generatedAt: string; source: string; companies: Record<string, CompanyRecord> }
+export interface ReleaseHistory { generatedAt: string; source: string; companies: Record<string, CompanyRecord> }
 
-const DATA = bundle as unknown as Bundle;
-export const HISTORY_GENERATED_AT = DATA.generatedAt;
-export const HISTORY_SOURCE = DATA.source;
+let pending: Promise<ReleaseHistory> | null = null;
+
+/** Download the history dataset once per session. A failed download is retried on the next call. */
+export function loadReleaseHistory(): Promise<ReleaseHistory> {
+  pending ??= fetch(historyUrl)
+    .then((res) => {
+      if (!res.ok) throw new Error(`Couldn't load release history (${res.status}).`);
+      return res.json() as Promise<ReleaseHistory>;
+    })
+    .catch((e) => { pending = null; throw e; });
+  return pending;
+}
 
 export interface ReleaseForecast {
   companyKey: string;
@@ -80,11 +93,11 @@ interface Cycle { e: number; year: number; n: number }
 // ── cohort prior: a typical opening date from all well-observed companies, so a
 //    company with only one cycle can borrow strength instead of guessing wildly ──
 const priorCache = new Map<number, { typical: number; spreadDays: number } | null>();
-function globalPrior(targetYear: number): { typical: number; spreadDays: number } | null {
+function globalPrior(data: ReleaseHistory, targetYear: number): { typical: number; spreadDays: number } | null {
   const cached = priorCache.get(targetYear);
   if (cached !== undefined) return cached;
   const typicals: number[] = [];
-  for (const rec of Object.values(DATA.companies)) {
+  for (const rec of Object.values(data.companies)) {
     const fam = rec.fam["software"] ?? rec.fam["ml-data"];
     if (!fam) continue;
     const cs = Object.values(fam);
@@ -106,7 +119,7 @@ function globalPrior(targetYear: number): { typical: number; spreadDays: number 
   return res;
 }
 
-function computeForecast(name: string, family: RoleFamily, cycles: Cycle[], targetYear: number): ReleaseForecast {
+function computeForecast(data: ReleaseHistory, name: string, family: RoleFamily, cycles: Cycle[], targetYear: number): ReleaseForecast {
   const pts = cycles
     .map((c) => ({ mapped: toCycleDate(c.e, targetYear), year: c.year }))
     .sort((a, b) => a.year - b.year);
@@ -138,7 +151,7 @@ function computeForecast(name: string, family: RoleFamily, cycles: Cycle[], targ
   let halfWidthDays = Math.max(4, 0.7 * (Math.sqrt(wvar) / DAY) + 8 / cycleCount);
 
   // Cohort shrinkage: for 1–2 cycle companies, pull toward the prior (fades to 0 at 3+ cycles).
-  const prior = globalPrior(targetYear);
+  const prior = globalPrior(data, targetYear);
   const priorW = Math.max(0, 3 - cycleCount);
   let shrunk = false;
   if (prior && priorW > 0) {
@@ -191,11 +204,11 @@ function staticCycles(rec: CompanyRecord): { family: RoleFamily; cycles: Cycle[]
  * actually observed from your feed (observed cycles override the bundle for that
  * year), then shrinks sparse companies toward the cohort prior.
  */
-export function forecastForCompany(companyName: string, targetYear: number): ReleaseForecast | null {
+export function forecastForCompany(data: ReleaseHistory, companyName: string, targetYear: number): ReleaseForecast | null {
   const key = normName(companyName);
-  let rec: CompanyRecord | undefined = DATA.companies[key];
+  let rec: CompanyRecord | undefined = data.companies[key];
   if (!rec) {
-    const hit = Object.entries(DATA.companies).find(([k]) => key.length >= 4 && (k.includes(key) || key.includes(k)));
+    const hit = Object.entries(data.companies).find(([k]) => key.length >= 4 && (k.includes(key) || key.includes(k)));
     rec = hit?.[1];
   }
   const base = rec ? staticCycles(rec) : { family: "software" as RoleFamily, cycles: [] as Cycle[] };
@@ -207,7 +220,7 @@ export function forecastForCompany(companyName: string, targetYear: number): Rel
   const cycles = [...byYear.values()];
   if (cycles.length === 0) return null;
 
-  return computeForecast(rec?.name ?? companyName, base.family, cycles, targetYear);
+  return computeForecast(data, rec?.name ?? companyName, base.family, cycles, targetYear);
 }
 
 export function confidenceLabel(c: number): string {

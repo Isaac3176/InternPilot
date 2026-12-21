@@ -10,7 +10,7 @@ import { getFeed } from "../listings/service";
 import { getProfile } from "../db/profile";
 import { getWatchlist, type CompanyPriority } from "../ranking/companies";
 import { getPrefs } from "../ranking/prefs";
-import { forecastForCompany, normName, seasonYearOf, type ReleaseForecast } from "./history";
+import { forecastForCompany, loadReleaseHistory, normName, seasonYearOf, type ReleaseForecast } from "./history";
 import { recordOpen } from "./observed";
 import { isInternRole } from "./live";
 import { matchesSeason, requiresGradDegree, isUndergradDegree } from "../listings/relevance";
@@ -50,11 +50,16 @@ function humanDate(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** Assemble radar entries for all non-muted watchlist companies, sorted by urgency. */
+/**
+ * Assemble radar entries for all non-muted watchlist companies, sorted by urgency.
+ * With none, it returns early without downloading the feed or the release history.
+ */
 export async function getReleaseRadar(): Promise<RadarEntry[]> {
+  const companies = getWatchlist().filter((c) => c.priority !== "muted");
+  if (companies.length === 0) return [];
   const prefs = getPrefs();
   const year = seasonYear(prefs.targetSeason);
-  const [feed, profile] = await Promise.all([getFeed(), getProfile()]);
+  const [feed, profile, history] = await Promise.all([getFeed(), getProfile(), loadReleaseHistory()]);
   const undergrad = isUndergradDegree(profile?.degree);
   const now = Date.now();
 
@@ -77,10 +82,9 @@ export async function getReleaseRadar(): Promise<RadarEntry[]> {
   }
 
   // First pass: forecast + live signals per company.
-  const rows = getWatchlist()
-    .filter((c) => c.priority !== "muted")
+  const rows = companies
     .map((c) => {
-      const forecast = forecastForCompany(c.name, year);
+      const forecast = forecastForCompany(history, c.name, year);
       const key = normName(c.name);
       const live = [...feedByCo.entries()]
         .filter(([k]) => k === key || (key.length >= 4 && (k.includes(key) || key.includes(k))))

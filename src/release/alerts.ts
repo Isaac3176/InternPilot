@@ -7,10 +7,15 @@
 import { getReleaseRadar, type RadarEntry } from "./radar";
 import { notify } from "../lib/notify";
 import { getPrefs } from "../ranking/prefs";
+import { getWatchlist } from "../ranking/companies";
 import { mirrorLocalSetting } from "../cloud/userSettings";
 
 /** Top-tier watchlist companies where it's time to START reaching out (before they open). */
 export async function getOpeningSoon(): Promise<RadarEntry[]> {
+  // Only top-tier companies can show here. Without one, skip downloading the feed
+  // and the release history. With one, the radar still uses every company,
+  // because companies that already posted set the cycle drift.
+  if (!getWatchlist().some((c) => c.priority === "instant" || c.priority === "high")) return [];
   const entries = await getReleaseRadar();
   return entries
     .filter((e) =>
