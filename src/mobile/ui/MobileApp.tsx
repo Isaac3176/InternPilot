@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import CompanyLogo from "../../components/CompanyLogo";
 import { openExternal } from "../../lib/open";
 import { createApplication } from "../../db/applications";
@@ -13,6 +13,12 @@ import type { RankedListing } from "../../listings/types";
 import type { ApplicationRow, Profile, ResumeVersion, Status } from "../../db/types";
 import type { StatusCounts, FunnelRates, ResumeVersionPerf } from "../../db/metrics";
 import { initials, daysSince, postedShort, bandColor } from "./mshared";
+import { computeCheckIn } from "../../diagnostics/weeklyCheckIn";
+import { findCleanup } from "../../apply/cleanup";
+import { buildProgressReport, templateSummary, reportToMarkdown, reportFileName } from "../../diagnostics/progressReport";
+import { downloadText } from "../../lib/download";
+import { createPortal } from "react-dom";
+import CleanupModal from "../../components/CleanupModal";
 import { feedC, queueC, appsC, countsC, perfC, resumesC, ratesC, profileC, invalidateAfterSave, invalidateAll } from "./mcache";
 import "./mobile.css";
 
@@ -131,6 +137,8 @@ function Home({ avatar, onSheet, go }: TabProps) {
   const dayName = new Date().toLocaleDateString(undefined, { weekday: "long" });
   const sent7 = apps.filter((a) => a.date_applied && (daysSince(a.date_applied) ?? 99) <= 7).length;
   const pipe: [Status, string][] = [["interested", "Saved"], ["applied", "Applied"], ["oa", "OA"], ["interview", "Interview"], ["offer", "Offer"]];
+  // Same weekly check-in as the desktop Home. Null until something has been applied to.
+  const checkIn = loaded ? computeCheckIn(apps) : null;
 
   return (
     <div className="m-scroll">
@@ -171,6 +179,15 @@ function Home({ avatar, onSheet, go }: TabProps) {
           )}
         </div>
       </div>
+
+      {checkIn && (
+        <>
+          <div className="sechead"><h3>This week</h3></div>
+          <div className="pad"><div className="card checkin" data-testid="m-checkin">
+            <ul>{checkIn.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          </div></div>
+        </>
+      )}
 
       {today.length > 0 && (
         <>
@@ -447,7 +464,14 @@ function Tracker({ avatar, onSheet }: TabProps) {
   const [apps, setApps] = useState<ApplicationRow[]>(() => appsC.peek() ?? []);
   const [loaded, setLoaded] = useState(() => appsC.peek() != null);
   const [seg, setSeg] = useState<"active" | "replies" | "closed">("active");
+  const [cleaning, setCleaning] = useState(false);
   useEffect(() => { appsC.load().then(setApps).catch(console.error).finally(() => setLoaded(true)); }, []);
+  // Same duplicate and junk detection as the desktop tracker's clean-up button.
+  const cleanup = useMemo(() => findCleanup(apps), [apps]);
+  const afterCleanup = () => {
+    invalidateAfterSave();
+    appsC.load().then(setApps).catch(console.error);
+  };
 
   const active = apps.filter((a) => a.status !== "rejected");
   const replies = apps.filter((a) => ["oa", "interview", "offer"].includes(a.status));
@@ -471,6 +495,18 @@ function Tracker({ avatar, onSheet }: TabProps) {
         <button type="button" className={seg === "replies" ? "on" : ""} aria-pressed={seg === "replies"} onClick={() => setSeg("replies")}>Replies <span className="n">{replies.length}</span></button>
         <button type="button" className={seg === "closed" ? "on" : ""} aria-pressed={seg === "closed"} onClick={() => setSeg("closed")}>Closed <span className="n">{closed.length}</span></button>
       </div>
+
+      {loaded && cleanup.length > 0 && (
+        <div className="pad"><div className="card cleanrow">
+          <span className="ftx">
+            <b>{cleanup.length} entr{cleanup.length === 1 ? "y" : "ies"} to review</b>
+            <span>Duplicates or junk rows inflate your counts</span>
+          </span>
+          <button type="button" className="btn sm" onClick={() => setCleaning(true)}>Clean up</button>
+        </div></div>
+      )}
+      {/* Portalled out of .m-shell so its button reset doesn't strip the modal's desktop styles. */}
+      {cleaning && createPortal(<CleanupModal candidates={cleanup} onClose={() => setCleaning(false)} onDone={() => { setCleaning(false); afterCleanup(); }} />, document.body)}
 
       {!loaded ? <Empty label="Loading your applications…" /> : seg === "active" ? (
         active.length === 0 ? <Empty label="No active applications yet. Save and apply to roles in Jobs." /> : (
@@ -551,6 +587,8 @@ function Toolkit({ avatar, onSheet }: TabProps) {
         </div>
       </div>
 
+      <ReportCard />
+
       <div className="sechead"><h3>Building blocks</h3></div>
       <div className="pad" style={{ paddingBottom: 24 }}>
         <div className="tool"><span className="ic b">{I.bullets}</span><span className="tx"><b>Bullets</b><span>Reusable lines from your projects</span></span><span className="tag">desktop</span></div>
@@ -558,6 +596,34 @@ function Toolkit({ avatar, onSheet }: TabProps) {
         <div className="tool"><span className="ic d">{I.answers}</span><span className="tx"><b>Saved answers</b><span>"Why this company", work authorization</span></span><span className="tag">desktop</span></div>
       </div>
     </div>
+  );
+}
+
+/** Phone version of /report: the same template summary, plus the Markdown download. */
+function ReportCard() {
+  const [apps, setApps] = useState<ApplicationRow[] | null>(() => appsC.peek());
+  useEffect(() => { appsC.load().then(setApps).catch(console.error); }, []);
+  const report = useMemo(() => (apps ? buildProgressReport(apps) : null), [apps]);
+  if (!report) return null;
+  const summary = templateSummary(report);
+  const t = report.totals;
+  return (
+    <>
+      <div className="sechead"><h3>Progress report</h3></div>
+      <div className="pad"><div className="card report" data-testid="m-report">
+        <div className="nums">
+          <span><b>{t.applications}</b>applied</span>
+          <span><b>{report.pct.reachedOA}%</b>reached OA</span>
+          <span><b>{t.waiting}</b>waiting</span>
+        </div>
+        <p>{summary.overview}</p>
+        {summary.nextSteps.length > 0 && <ul>{summary.nextSteps.map((n) => <li key={n}>{n}</li>)}</ul>}
+        <button type="button" className="btn sm" disabled={t.tracked === 0}
+          onClick={() => downloadText(reportFileName(report), reportToMarkdown(report, summary), "text/markdown;charset=utf-8")}>
+          Download report
+        </button>
+      </div></div>
+    </>
   );
 }
 
