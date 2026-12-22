@@ -67,8 +67,12 @@ need an account or config change.
    (`src/cloud/paginate.ts`), which reads 1,000-row pages until one comes back
    short. Other tables (contacts, referrals, internships) still use a single
    request; route them through the same helper if they can grow that large.
-6. **[code] Phone layout parity.** The phone shell (`src/mobile/ui`) lacks the
-   Progress report, weekly check-in and tracker clean-up.
+6. ~~**[code] Phone layout parity.**~~ **Done (2026-12-22).** Phone Home shows
+   the weekly check-in, the phone Tracker shows a clean-up button when
+   `findCleanup` finds duplicates or junk rows, and the phone Toolkit has the
+   Progress report summary with the Markdown download. All three reuse the
+   desktop modules. `tests/e2e/mobile-parity.spec.js` covers them at a 390px
+   viewport.
 7. **[code] Update the Tauri plugins together** (JS packages and Rust crates in
    one change, e.g. plugin-notification 2.3 → 2.8) and confirm with a desktop
    build.
