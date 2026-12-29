@@ -73,9 +73,12 @@ need an account or config change.
    Progress report summary with the Markdown download. All three reuse the
    desktop modules. `tests/e2e/mobile-parity.spec.js` covers them at a 390px
    viewport.
-7. **[code] Update the Tauri plugins together** (JS packages and Rust crates in
-   one change, e.g. plugin-notification 2.3 → 2.8) and confirm with a desktop
-   build.
+7. ~~**[code] Update the Tauri plugins together.**~~ **Done (2026-12-29).**
+   Tauri is on 2.13 and the http, notification, opener, sql and oauth plugins
+   match on the JS and Rust sides. A release build loads SQL, reports the
+   notification permission and renders the main pages. `cargo-platform` is
+   pinned to 0.3.3 because 0.3.5 needs Rust 1.97; drop the pin after
+   `rustup update`.
 8. **[code] Split the largest pages** — `Internships.tsx` (912 lines),
    `Settings.tsx` (779), `Dashboard.tsx` (623) — into widgets so changes stay
    contained.
