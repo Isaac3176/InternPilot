@@ -14,6 +14,7 @@
  * board APIs also send permissive CORS headers, so the web build works too).
  */
 import { httpFetch } from "../lib/http";
+import { isTauri } from "../lib/env";
 
 export type AtsProvider = "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "workday";
 
@@ -153,6 +154,9 @@ async function fetchSmartRecruiters(token: string): Promise<AtsPosting[] | null>
 async function fetchWorkday(ref: AtsRef): Promise<AtsPosting[] | null> {
   const wd = ref.wd;
   if (!wd) return null;
+  // Workday's API sends no CORS headers, so a browser request always fails.
+  // Only the desktop app (requests made from Rust) can read it.
+  if (!isTauri()) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 9000);
   try {
