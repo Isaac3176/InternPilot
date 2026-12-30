@@ -1,4 +1,5 @@
 import { getDb } from "../db";
+import { isTauri } from "../lib/env";
 
 /**
  * Local, on-device authentication for the desktop app. Passwords are hashed with
@@ -58,7 +59,9 @@ export async function hasAccount(): Promise<boolean> {
   return (rows[0]?.n ?? 0) > 0;
 }
 
+/** Null on the web: the local account only exists in the desktop app's SQLite database. */
 export async function getAccountEmail(): Promise<string | null> {
+  if (!isTauri()) return null;
   const db = await getDb();
   const rows = await db.select<{ email: string }[]>("SELECT email FROM accounts ORDER BY id LIMIT 1");
   return rows[0]?.email ?? null;
