@@ -79,9 +79,12 @@ need an account or config change.
    notification permission and renders the main pages. `cargo-platform` is
    pinned to 0.3.3 because 0.3.5 needs Rust 1.97; drop the pin after
    `rustup update`.
-8. **[code] Split the largest pages** — `Internships.tsx` (912 lines),
-   `Settings.tsx` (779), `Dashboard.tsx` (623) — into widgets so changes stay
-   contained.
+8. ~~**[code] Split the largest pages.**~~ **Done (2026-12-30).**
+   `Internships.tsx` is down from 912 to 356 lines, `Settings.tsx` from 780 to
+   53 and `Dashboard.tsx` from 633 to 216. The pieces live in
+   `src/pages/internships/`, `src/pages/settings/` and `src/pages/dashboard/`.
+   A demo-mode build of the old and new code renders the same HTML on all
+   three pages.
 
 ## How to re-run
 
