@@ -25,6 +25,9 @@ import "./mobile.css";
 type Tab = "home" | "jobs" | "tracker" | "toolkit" | "coach";
 interface TabProps { avatar: string; onSheet: () => void; go: (t: Tab) => void }
 
+// The visible initials go first in the name so it matches what a sighted user sees (WCAG 2.5.3).
+const avatarLabel = (initials: string) => (initials ? `${initials}, open account menu` : "Open account menu");
+
 // ── icons ────────────────────────────────────────────────────────────────
 const I = {
   home: <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1z" /></svg>,
@@ -144,7 +147,7 @@ function Home({ avatar, onSheet, go }: TabProps) {
     <div className="m-scroll">
       <header className="apphead"><div className="row">
         <div><h2>{dayName}</h2><div className="sub">{sent7} application{sent7 === 1 ? "" : "s"} out this week</div></div>
-        <button type="button" className="avatar" aria-label="Open account menu" onClick={onSheet}>{avatar}</button>
+        <button type="button" className="avatar" aria-label={avatarLabel(avatar)} onClick={onSheet}>{avatar}</button>
       </div></header>
 
       <div className="pad">
@@ -265,7 +268,7 @@ function Jobs({ avatar, onSheet }: TabProps) {
     <div className="m-scroll">
       <header className="apphead"><div className="row">
         <div><h2>Jobs</h2><div className="sub">{feedLoading ? "Loading feed…" : `${feed.length.toLocaleString()} in your feed`}</div></div>
-        <button type="button" className="avatar" aria-label="Open account menu" onClick={onSheet}>{avatar}</button>
+        <button type="button" className="avatar" aria-label={avatarLabel(avatar)} onClick={onSheet}>{avatar}</button>
       </div></header>
 
       <div className="seg">
@@ -303,15 +306,11 @@ function Jobs({ avatar, onSheet }: TabProps) {
 function JobCard({ o, saved, onSave, onOpen }: { o: RankedListing; saved?: boolean; onSave?: () => void; onOpen?: () => void }) {
   const ago = postedShort(o.datePosted);
   const open = onOpen ?? (() => openExternal(o.url));
-  // A real <button> can't be nested inside the bookmark's own button, so the
-  // card itself is a div acting as a button and only the bookmark is a <button>.
+  // The title is the card's button. Its ::after layer covers the whole card so
+  // a tap anywhere opens the job, and the bookmark sits above that layer. This
+  // keeps the two controls separate: a button can't contain another button.
   return (
-    <div
-      className="job" role="button" tabIndex={0}
-      aria-label={`Open ${o.title} at ${o.company}`}
-      onClick={open}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}
-    >
+    <div className="job">
       <div className="job-top">
         <CompanyLogo company={o.company} />
         <span className="org"><b>{o.company}</b><span>{o.locations[0] ?? "—"}{ago ? ` · ${ago}` : ""}</span></span>
@@ -325,7 +324,7 @@ function JobCard({ o, saved, onSave, onOpen }: { o: RankedListing; saved?: boole
           </button>
         )}
       </div>
-      <h4>{o.title}</h4>
+      <h4><button type="button" className="job-open" onClick={open}>{o.title}</button></h4>
       <div className="facts">
         {o.salary ? <span className="fact pay">{o.salary}</span> : <span className="fact na">Pay not listed</span>}
         {o.season && <span className="fact">{o.season}</span>}
@@ -487,7 +486,7 @@ function Tracker({ avatar, onSheet }: TabProps) {
     <div className="m-scroll">
       <header className="apphead"><div className="row">
         <div><h2>Tracker</h2><div className="sub">{apps.length} role{apps.length === 1 ? "" : "s"} · {offers} offer{offers === 1 ? "" : "s"}</div></div>
-        <button type="button" className="avatar" aria-label="Open account menu" onClick={onSheet}>{avatar}</button>
+        <button type="button" className="avatar" aria-label={avatarLabel(avatar)} onClick={onSheet}>{avatar}</button>
       </div></header>
 
       <div className="seg">
@@ -566,7 +565,7 @@ function Toolkit({ avatar, onSheet }: TabProps) {
     <div className="m-scroll">
       <header className="apphead"><div className="row">
         <div><h2>Toolkit</h2><div className="sub">What you reuse across applications</div></div>
-        <button type="button" className="avatar" aria-label="Open account menu" onClick={onSheet}>{avatar}</button>
+        <button type="button" className="avatar" aria-label={avatarLabel(avatar)} onClick={onSheet}>{avatar}</button>
       </div></header>
 
       <div className="sechead" style={{ marginTop: 6 }}><h3>Résumés</h3></div>
@@ -679,7 +678,7 @@ function Coach({ avatar, onSheet }: TabProps) {
       <div className="m-scroll">
         <header className="apphead"><div className="row">
           <div><h2>Coach</h2><div className="sub">Reads your funnel, not the internet</div></div>
-          <button type="button" className="avatar" aria-label="Open account menu" onClick={onSheet}>{avatar}</button>
+          <button type="button" className="avatar" aria-label={avatarLabel(avatar)} onClick={onSheet}>{avatar}</button>
         </div></header>
 
         <div className="pad">

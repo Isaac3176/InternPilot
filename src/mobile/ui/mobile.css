@@ -95,7 +95,12 @@
 
 /* job cards */
 .m-shell .jobs { padding: 8px 20px 0; display: flex; flex-direction: column; gap: 11px; }
-.m-shell .job { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 15px; display: block; width: 100%; cursor: pointer; }
+.m-shell .job { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 15px; display: block; width: 100%; cursor: pointer; position: relative; }
+.m-shell .job-open { padding: 0; text-align: left; }
+.m-shell .job-open::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.m-shell .job-open:focus-visible { outline: none; }
+.m-shell .job:has(.job-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.m-shell .job .bk { position: relative; z-index: 1; }
 .m-shell .job-top { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
 .m-shell .job-top .logo { width: 34px; height: 34px; border-radius: 9px; font-size: 13px; }
 .m-shell .job-top .org { flex: 1; min-width: 0; }
