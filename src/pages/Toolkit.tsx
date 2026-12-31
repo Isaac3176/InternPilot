@@ -187,8 +187,8 @@ function ResumesTab() {
             <p className="tk-muted">Add a résumé version first (<button type="button" className="tk-link" onClick={() => navigate("/resumes")}>Résumé Center</button>).</p>
           ) : TRACKS.map((t) => (
             <div className="tk-trackrow" key={t}>
-              <span>{TRACK_LABEL[t]}</span>
-              <select value={trackMap[t] ?? ""} onChange={(e) => { setTrackResume(t, e.target.value ? Number(e.target.value) : null); setTrackMap(getTrackResumes()); }}>
+              <span id={`tk-track-${t}`}>{TRACK_LABEL[t]}</span>
+              <select aria-labelledby={`tk-track-${t}`} value={trackMap[t] ?? ""} onChange={(e) => { setTrackResume(t, e.target.value ? Number(e.target.value) : null); setTrackMap(getTrackResumes()); }}>
                 <option value="">— none —</option>
                 {versions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>

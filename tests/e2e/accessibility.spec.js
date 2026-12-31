@@ -12,6 +12,7 @@ function describeViolations(violations) {
 
 async function expectNoViolations(page, label) {
   await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(1_000); // let late rows (demo data, lists) render before scanning
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(describeViolations(violations), label).toEqual([]);
 }
