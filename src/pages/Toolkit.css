@@ -3,10 +3,10 @@
 .tk {
   --tk-surface: #fff; --tk-surface-2: #FAFBFC;
   --tk-line: #E3E7ED; --tk-line-soft: #EEF1F5;
-  --tk-ink: #0F1B2D; --tk-ink-2: #33445A; --tk-muted: #6B7A8D; --tk-muted-2: #98A5B4;
+  --tk-ink: #0F1B2D; --tk-ink-2: #33445A; --tk-muted: #505B6A; --tk-muted-2: #5F7083;
   --tk-accent: #1F6FEB; --tk-accent-soft: #EAF2FE; --tk-accent-line: #C4D9FA; --tk-accent-ink: #12509E;
-  --tk-good: #157F5F; --tk-good-soft: #E4F3EE; --tk-good-line: #BFE3D5;
-  --tk-warn: #A9761C; --tk-warn-soft: #FAF1DE; --tk-warn-line: #EBDCBA;
+  --tk-good: #147A5B; --tk-good-soft: #E4F3EE; --tk-good-line: #BFE3D5;
+  --tk-warn: #906518; --tk-warn-soft: #FAF1DE; --tk-warn-line: #EBDCBA;
   --tk-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   color: var(--tk-ink);
 }

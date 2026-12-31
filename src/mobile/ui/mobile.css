@@ -6,10 +6,10 @@
 .m-shell {
   --bg:#F6F7F9; --surface:#FFF; --surface-2:#FAFBFC;
   --line:#E3E7ED; --line-soft:#EEF1F5;
-  --ink:#0F1B2D; --ink-2:#33445A; --muted:#6B7A8D; --muted-2:#98A5B4;
-  --accent:#1F6FEB; --accent-soft:#EAF2FE; --accent-line:#C4D9FA; --accent-ink:#12509E;
-  --good:#157F5F; --good-soft:#E4F3EE; --good-line:#BFE3D5;
-  --warn:#A9761C; --warn-soft:#FAF1DE; --warn-line:#EBDCBA;
+  --ink:#0F1B2D; --ink-2:#33445A; --muted:#505B6A; --muted-2:#5F7083;
+  --accent:#1F6FEB; --accent-soft:#EAF2FE; --accent-line:#C4D9FA; --accent-ink:#12509E; --on-accent:#FFFFFF;
+  --good:#147A5B; --good-soft:#E4F3EE; --good-line:#BFE3D5;
+  --warn:#906518; --warn-soft:#FAF1DE; --warn-line:#EBDCBA;
   --risk:#B03D2A; --violet:#5A38C4; --violet-soft:#F0EBFE;
   --s-interested:#8A98A8; --s-applied:#1F6FEB; --s-oa:#7A5AF8; --s-interview:#A9761C; --s-offer:#157F5F;
   position: fixed; inset: 0; z-index: 1;
@@ -25,8 +25,8 @@
     color-scheme: dark;
     --bg:#0B111A; --surface:#121A24; --surface-2:#182330;
     --line:#263445; --line-soft:#202C3A;
-    --ink:#EEF3F8; --ink-2:#CFDAE5; --muted:#9FB0C2; --muted-2:#708297;
-    --accent:#5B9BF6; --accent-soft:#122A4D; --accent-line:#285388; --accent-ink:#9EC8FF;
+    --ink:#EEF3F8; --ink-2:#CFDAE5; --muted:#9FB0C2; --muted-2:#8494A6;
+    --accent:#5B9BF6; --accent-soft:#122A4D; --accent-line:#285388; --accent-ink:#9EC8FF; --on-accent:#0B1A33;
     --good:#4FCEA0; --good-soft:#12352C; --good-line:#23624F;
     --warn:#F0B24E; --warn-soft:#332719; --warn-line:#6A5028;
     --risk:#FF8C78; --violet:#A594FF; --violet-soft:#27214D;
@@ -52,11 +52,11 @@
 .m-shell .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
 .m-shell .sechead { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 10px; padding: 0 20px; }
 .m-shell .sechead h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
-.m-shell .sechead .more { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.m-shell .sechead .more { font-size: 12.5px; font-weight: 600; color: var(--accent-ink); }
 
 .m-shell .btn { min-height: 46px; padding: 0 18px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface);
   font-size: 14.5px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.m-shell .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.m-shell .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .m-shell .btn.full { width: 100%; }
 .m-shell .btn.sm { min-height: 36px; padding: 0 13px; font-size: 13px; border-radius: 10px; }
 .m-shell .mnote { font-size: 12.5px; color: var(--muted); line-height: 1.5; padding: 10px 2px; }
@@ -76,7 +76,7 @@
 .m-shell .today p { margin: 0 0 15px; font-size: 13px; color: #A9BDD6; position: relative; line-height: 1.45; }
 .m-shell .today .acts { display: flex; gap: 9px; position: relative; }
 .m-shell .today .acts .btn { flex: 1; min-height: 42px; font-size: 13.5px; }
-.m-shell .today .acts .btn.primary { background: #3B85F5; border-color: #3B85F5; }
+.m-shell .today .acts .btn.primary { background: #1F6FEB; border-color: #1F6FEB; color: #fff; }
 .m-shell .today .acts .btn.ghost { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.16); color: #fff; }
 
 /* pipeline */
