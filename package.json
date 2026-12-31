@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@fabianlars/tauri-plugin-oauth": "^2.1.0",
+    "@fontsource/ibm-plex-mono": "^6.0.2",
+    "@fontsource/inter": "^6.0.2",
     "@sentry/react": "^11.0.0",
     "@supabase/supabase-js": "^2.112.2",
     "@tanstack/react-virtual": "^3.14.13",
