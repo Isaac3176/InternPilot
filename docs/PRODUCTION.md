@@ -148,7 +148,11 @@ If a release breaks auth, onboarding, or job browsing:
       SmartRecruiters/Workday and using the SimplifyJobs feed at scale may hit rate
       limits or ToS limits. Fine for dozens of users; revisit before hundreds.
 - [ ] **[code] Accessibility** — keyboard navigation, focus states, color contrast,
-      screen-reader labels.
+      screen-reader labels. *Progress (2026-12-31):* color contrast meets WCAG
+      2.1 AA in light and dark mode, and the phone job card and avatar have
+      correct roles and names. `tests/e2e/accessibility.spec.js` runs axe on the
+      main pages in both themes. Still to do: a manual keyboard-only pass and a
+      screen-reader pass, which axe can't cover.
 - [ ] **[code] Deeper tests** — component/integration + a couple of E2E flows
       (sign-in → apply → track). Unit coverage exists for the pure logic.
 - [ ] **[code] First-run onboarding for non-you** — guided empty states (no résumé,
