@@ -11,6 +11,7 @@ import OptionChips from "./OptionChips";
 import { ROLE_SUGGESTIONS } from "../data/roles";
 import { LOCATION_SUGGESTIONS } from "../data/locations";
 import { REMOTE_PREF_LABELS, REMOTE_PREFS, YES_NO } from "../db/types";
+import { graduationYearFor } from "../lib/academicYear";
 
 const EMPLOYMENT_TYPES = [
   { value: "internship", label: "Internship" },
@@ -50,19 +51,6 @@ function dateMonthsFromNow(months: number): string {
   const d = new Date();
   d.setMonth(d.getMonth() + months);
   return d.toISOString().slice(0, 10);
-}
-
-function graduationYearFor(collegeYear: string): string {
-  const y = new Date().getFullYear();
-  const map: Record<string, number> = {
-    first_year: y + 4,
-    sophomore: y + 3,
-    junior: y + 2,
-    senior: y + 1,
-    masters: y + 1,
-    new_grad: y,
-  };
-  return map[collegeYear] ? String(map[collegeYear]) : "";
 }
 
 function targetDateFor(timeline: string): string {
